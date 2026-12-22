@@ -2,6 +2,22 @@
 {% set hide_nav = True %}
 {% block title %}Sign In — AvitCseExamHub{% endblock %}
 {% block content %}
+<style>
+  .auth-dark-input {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    color: #ffffff !important;
+    border-radius: 10px !important;
+    padding: 11px 14px !important;
+  }
+  .auth-dark-input::placeholder { color: #cbd5e1 !important; opacity: 0.95; }
+  .auth-dark-input:focus { border-color: #38bdf8 !important; outline: none; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22); }
+  .auth-dark-tabs button.active {
+    background: linear-gradient(90deg, #0ea5e9, #3b82f6) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+  }
+</style>
 <div style="min-height:100vh;width:100%;background:linear-gradient(105deg,rgba(6,16,44,0.84) 0%,rgba(10,24,60,0.58) 52%,rgba(6,16,44,0.45) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat fixed;display:flex;align-items:center;justify-content:center;padding:32px 24px;color:#f8fafc;">
   <div style="width:100%;max-width:1240px;display:grid;grid-template-columns:1.18fr 0.82fr;gap:42px;align-items:center;">
     <!-- LEFT HERO -->
@@ -45,20 +61,25 @@
           <h2 id="auth-title" style="margin:0 0 4px;font-size:26px;font-weight:800;color:#ffffff;letter-spacing:-0.02em;">Sign In</h2>
           <div id="auth-sub" style="font-size:13px;color:#94a3b8;">Unified portal for Students, Faculty &amp; Administrators</div>
         </div>
-        <div class="tabs-3" style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);padding:4px;border-radius:10px;margin-bottom:16px;">
+        <div class="tabs-3 auth-dark-tabs" style="background:rgba(15,23,42,0.65);border:1px solid rgba(255,255,255,0.16);padding:4px;border-radius:10px;margin-bottom:18px;">
           <button class="active" data-tab="login" style="color:#e2e8f0;">Login</button>
-          <button data-tab="student" style="color:#94a3b8;">Create Student</button>
-          <button data-tab="faculty" style="color:#94a3b8;">Create Faculty</button>
+          <button data-tab="student" style="color:#cbd5e1;">Create Student</button>
+          <button data-tab="faculty" style="color:#cbd5e1;">Create Faculty</button>
         </div>
         <div class="alert-err" id="auth-err"></div>
 
         <form id="form-login">
-          <div class="field"><label style="color:#cbd5e1;">Email ID</label><input class="input" type="email" name="email" placeholder="you@avit.ac.in" autocomplete="email" required style="background:rgba(15,23,42,0.78);border-color:rgba(148,163,184,0.28);color:#ffffff;" /></div>
           <div class="field">
-            <label style="color:#cbd5e1;">Password</label>
             <div style="position:relative;">
-              <input class="input" type="password" name="password" id="login-pw" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:42px;background:rgba(15,23,42,0.78);border-color:rgba(148,163,184,0.28);color:#ffffff;" />
-              <button type="button" onclick="const p=document.getElementById('login-pw');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁':'🙈';" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:14px;color:#94a3b8;" title="Show/Hide Password">👁</button>
+              <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#cbd5e1;font-size:14px;">✉️</span>
+              <input class="input auth-dark-input" type="email" name="email" placeholder="Email ID" autocomplete="email" required style="padding-left:38px !important;" />
+            </div>
+          </div>
+          <div class="field">
+            <div style="position:relative;">
+              <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#cbd5e1;font-size:14px;">🔒</span>
+              <input class="input auth-dark-input" type="password" name="password" id="login-pw" placeholder="Password" autocomplete="current-password" required style="padding-left:38px !important;padding-right:42px !important;" />
+              <button type="button" onclick="const p=document.getElementById('login-pw');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁':'🙈';" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:14px;color:#cbd5e1;" title="Show/Hide Password">👁</button>
             </div>
           </div>
           <button class="btn btn-primary" type="submit" style="width:100%;padding:12px;font-weight:700;background:linear-gradient(90deg,#0ea5e9 0%,#3b82f6 50%,#4f46e5 100%);border:0;box-shadow:0 8px 20px rgba(37,99,235,0.4);">Sign In →</button>
