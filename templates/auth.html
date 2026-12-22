@@ -17,15 +17,21 @@
     color: #ffffff !important;
     box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
   }
+  #form-student label, #form-faculty label { color: #cbd5e1 !important; }
+  #form-student .input, #form-student .select, #form-faculty .input, #form-faculty .select {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    color: #ffffff !important;
+  }
+  #form-student .input::placeholder, #form-faculty .input::placeholder { color: #cbd5e1 !important; opacity: 0.9; }
+  #form-student .select option, #form-faculty .select option { background: #0f172a; color: #ffffff; }
 </style>
 <div style="min-height:100vh;width:100%;background:linear-gradient(105deg,rgba(6,16,44,0.84) 0%,rgba(10,24,60,0.58) 52%,rgba(6,16,44,0.45) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat fixed;display:flex;align-items:center;justify-content:center;padding:32px 24px;color:#f8fafc;">
   <div style="width:100%;max-width:1240px;display:grid;grid-template-columns:1.18fr 0.82fr;gap:42px;align-items:center;">
     <!-- LEFT HERO -->
     <section style="display:flex;flex-direction:column;gap:26px;">
-      <div class="brand" style="gap:16px;align-items:center;">
-        <img src="{{ url_for('static', filename='img/avit-logo-dark.jpg') }}" alt="AvitCseExamHub" style="height:68px;width:auto;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1px solid rgba(56,189,248,0.25);" />
-        <div style="height:36px;width:1px;background:rgba(148,163,184,0.35);"></div>
-        <span style="font-size:24px;font-weight:900;letter-spacing:-0.02em;"><span style="color:#ffffff;">AVITCse</span><span style="color:#ef4444;">ExamHub</span></span>
+      <div class="brand" style="align-items:center;">
+        <img src="{{ url_for('static', filename='img/avit-logo-dark.jpg') }}" alt="AvitCseExamHub" style="height:112px;width:auto;border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.16);" />
       </div>
 
       <div>
