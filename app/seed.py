@@ -659,7 +659,7 @@ def seed_database() -> None:
 
     if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         db.executemany(
-            """INSERT INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
+            """INSERT OR IGNORE INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)""",
             [
                 ("usr_admin_01", "Master Administrator", "avitcse@avit.ac.in", hash_password("AvitCse@123"), "ADMIN", "ADMIN-01", "9800000000", "ADMIN", "-", ts),
