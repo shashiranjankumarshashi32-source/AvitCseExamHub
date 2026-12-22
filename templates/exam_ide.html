@@ -195,7 +195,7 @@
   });
 
   const fmt = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; const p = (n) => String(n).padStart(2, '0'); return h ? `${p(h)}:${p(m)}:${p(r)}` : `${p(m)}:${p(r)}`; };
-  setInterval(() => {
+  const timerId = setInterval(async () => {
     const now = Date.now() + SERVER_OFFSET;
     const rem = Math.max(0, Math.round((EXPIRES_MS - now) / 1000));
     const el = Math.max(0, Math.round((now - STARTED_MS) / 1000));
@@ -203,7 +203,12 @@
     tb.textContent = `⏱ ${fmt(rem)}`;
     tb.className = 'timer-box' + (rem < 180 ? ' danger' : rem < 600 ? ' warn' : '');
     document.getElementById('elapsed-box').textContent = `⌛ ${fmt(el)}`;
-    if (rem <= 0) location.reload();
+    if (rem <= 0) {
+      clearInterval(timerId);
+      try { proctor.stop(); } catch (_) {}
+      try { await fetch(`/api/attempts/${ATTEMPT.id}/heartbeat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
+      location.reload();
+    }
   }, 1000);
 
   const proctor = new PyProctor({

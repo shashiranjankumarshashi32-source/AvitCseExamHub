@@ -90,11 +90,12 @@ def get_sql_schema_tables(seed_sql: str) -> list[dict[str, Any]]:
         result = []
         for t in tables:
             name = t["name"]
+            safe_name = name.replace('"', '""')
             cols = [
                 {"name": c["name"], "type": c["type"] or "TEXT", "pk": bool(c["pk"])}
-                for c in conn.execute(f'PRAGMA table_info("{name}")').fetchall()
+                for c in conn.execute(f'PRAGMA table_info("{safe_name}")').fetchall()
             ]
-            rows = [dict(r) for r in conn.execute(f'SELECT * FROM "{name}" LIMIT 10').fetchall()]
+            rows = [dict(r) for r in conn.execute(f'SELECT * FROM "{safe_name}" LIMIT 10').fetchall()]
             result.append({"name": name, "columns": cols, "sampleRows": rows})
         return result
     except Exception:
@@ -191,8 +192,29 @@ def _execute_sql(code: str, test_cases: list[dict], max_score: float, default_sc
         try:
             conn = sqlite3.connect(":memory:")
             conn.row_factory = sqlite3.Row
+            if hasattr(conn, "enable_load_extension"):
+                conn.enable_load_extension(False)
             if seed_sql:
                 conn.executescript(seed_sql)
+
+            # Enforce strict read-only authorizer & 3s progress timeout after seeding
+            deadline = time.monotonic() + 3.0
+            conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 10000)
+
+            def _sql_auth(action, arg1, arg2, db_name, trigger_name):
+                if action == sqlite3.SQLITE_SELECT:
+                    return sqlite3.SQLITE_OK
+                if action == sqlite3.SQLITE_READ:
+                    if arg1 and str(arg1).lower().startswith("sqlite_"):
+                        return sqlite3.SQLITE_DENY
+                    return sqlite3.SQLITE_OK
+                if action == sqlite3.SQLITE_FUNCTION:
+                    if str(arg2 or "").lower() in ("load_extension", "fts3_tokenizer"):
+                        return sqlite3.SQLITE_DENY
+                    return sqlite3.SQLITE_OK
+                return sqlite3.SQLITE_DENY
+
+            conn.set_authorizer(_sql_auth)
             cur = conn.execute(query)
             cols = [d[0] for d in (cur.description or [])]
             raw_rows = cur.fetchmany(SQL_MAX_ROWS)
@@ -299,7 +321,8 @@ def execute_against_cases(
     global _ACTIVE, _QUEUED
 
     if language == "sql":
-        return _execute_sql(code, test_cases, max_score, sql_schema)
+        with _SEM:
+            return _execute_sql(code, test_cases, max_score, sql_schema)
 
     if not code or not code.strip():
         return {

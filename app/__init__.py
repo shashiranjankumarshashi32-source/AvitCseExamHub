@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 
-from flask import Flask, jsonify, render_template, redirect, url_for, session
+from flask import Flask, jsonify, render_template, redirect, request, url_for, session
 
 from .db import get_db, init_db, close_db
 from .seed import seed_database
@@ -19,10 +20,12 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
 
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("CAMPUSRANK_SECRET", "campusrank-py-college-secret-change-in-prod"),
+        SECRET_KEY=os.environ.get("CAMPUSRANK_SECRET") or secrets.token_hex(32),
         DATABASE=os.path.join(base_dir, "data", "campusrank_py.sqlite"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         JSON_SORT_KEYS=False,
     )
@@ -83,7 +86,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if uid:
             db = get_db()
             row = db.execute(
-                "SELECT id, name, email, role, roll_no, mobile, department, semester FROM users WHERE id = ?",
+                "SELECT id, name, email, role, roll_no, mobile, department, semester, year, section, account_status FROM users WHERE id = ? AND account_status = 'ACTIVE'",
                 (uid,),
             ).fetchone()
             if row:
@@ -97,7 +100,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.errorhandler(404)
     def handle_404(err):
-        if "/api/" in str(getattr(err, "description", "")):
+        if request.path.startswith("/api/"):
             return jsonify({"error": "Not found"}), 404
         return render_template("error.html", code=404, message="Page not found."), 404
 

@@ -62,7 +62,7 @@
         <div class="grid-3">
           <div class="field"><label>Department *</label><input class="input" name="branch" placeholder="e.g. CSE" required /></div>
           <div class="field"><label>Section *</label><input class="input" name="section" placeholder="e.g. A" maxlength="5" required /></div>
-          <div class="field"><label>Semester *</label><select class="select" name="semester">{% for r in ['I','II','III','IV','V','VI','VII','VIII'] %}<option value="{{ r }}" {{ 'selected' if r=='IV' }}>Sem {{ r }}</option>{% endfor %}</select></div>
+          <div class="field"><label>Semester *</label><select class="select" name="semester">{% for val, lbl in [('1','I'),('2','II'),('3','III'),('4','IV'),('5','V'),('6','VI'),('7','VII'),('8','VIII')] %}<option value="{{ val }}" {{ 'selected' if val=='4' }}>Sem {{ lbl }}</option>{% endfor %}</select></div>
         </div>
         <div class="grid-2">
           <div class="field"><label>Email ID *</label><input class="input" type="email" name="email" required /></div>
@@ -109,10 +109,6 @@
       errBox.style.display = 'none';
     });
   });
-  window.quickFill = (email, pass) => {
-    const f = document.getElementById('form-login');
-    f.email.value = email; f.password.value = pass; f.requestSubmit();
-  };
   async function postForm(form, url) {
     const body = Object.fromEntries(new FormData(form).entries());
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

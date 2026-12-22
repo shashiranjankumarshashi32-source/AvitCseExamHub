@@ -93,7 +93,7 @@
             {% else %}—{% endif %}
           </td>
           <td>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openLbModal('{{ p.id }}', {{ p.title | tojson }})">🏆 Top 10</button>
+            <button type="button" class="btn btn-outline btn-sm" data-pid="{{ p.id }}" data-title="{{ p.title }}" onclick="openLbModal(this.dataset.pid, this.dataset.title)">🏆 Top 10</button>
           </td>
           <td style="text-align:right;white-space:nowrap;">
             <a class="btn btn-primary btn-sm" href="{{ url_for('views.practice_ide', problem_id=p.id) }}">{{ '↺ Reattempt' if p.solved else 'Solve →' }}</a>
@@ -147,7 +147,7 @@
     if (b) b.textContent = topicsExpanded ? '− Show fewer' : `+ Show all ({{ summary.topics | length }})`;
   };
 
-  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const fmtSec = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
   window.openLbModal = async (pid, title) => {
     const root = document.getElementById('lb-modal-root');

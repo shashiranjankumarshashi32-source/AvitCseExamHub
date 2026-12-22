@@ -675,12 +675,6 @@ def seed_database() -> None:
                VALUES (?, ?, ?, ?, 'ADMIN', 'ADMIN-01', '9800000000', 'ADMIN', '-', 'ACTIVE', ?)""",
             ("usr_admin_01", "Master Administrator", "avitcse@avit.ac.in", hash_password("AvitCse@123"), ts),
         )
-    else:
-        # Ensure default seeded admin uses updated email & password
-        db.execute(
-            "UPDATE users SET email=?, password_hash=? WHERE id='usr_admin_01' AND role='ADMIN'",
-            ("avitcse@avit.ac.in", hash_password("AvitCse@123")),
-        )
 
     for p in _curated_problems() + get_extra_problems():
         exists = db.execute("SELECT id FROM problems WHERE id = ?", (p["id"],)).fetchone()

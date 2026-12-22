@@ -108,7 +108,23 @@ class _PgCursorWrap:
 
 
 def _to_pg_sql(sql: str) -> str:
-    s = sql.replace("?", "%s")
+    out: list[str] = []
+    i, n = 0, len(sql)
+    in_sq = in_dq = False
+    while i < n:
+        ch = sql[i]
+        if ch == "'" and not in_dq:
+            in_sq = not in_sq
+            out.append(ch)
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+            out.append(ch)
+        elif ch == "?" and not in_sq and not in_dq:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    s = "".join(out)
     if re.search(r"INSERT\s+OR\s+IGNORE\s+INTO", s, re.I):
         s = re.sub(r"INSERT\s+OR\s+IGNORE\s+INTO", "INSERT INTO", s, flags=re.I)
         if "ON CONFLICT" not in s.upper():
@@ -382,6 +398,7 @@ def init_db() -> None:
             user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             email TEXT NOT NULL,
             otp_code TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
             expires_at TEXT NOT NULL,
             used INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
@@ -404,6 +421,8 @@ def init_db() -> None:
     # Safe migrations for existing SQLite databases
     if not _using_pg():
         def add_col(table: str, col: str, ddl: str) -> None:
+            if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", table) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", col):
+                raise ValueError("Invalid identifier")
             cols = [r["name"] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
             if col not in cols:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
@@ -411,6 +430,7 @@ def init_db() -> None:
         add_col("users", "account_status", "TEXT NOT NULL DEFAULT 'ACTIVE'")
         add_col("users", "year", "TEXT DEFAULT '2'")
         add_col("users", "section", "TEXT DEFAULT 'A'")
+        add_col("password_resets", "attempts", "INTEGER NOT NULL DEFAULT 0")
         add_col("exams", "target_dept", "TEXT NOT NULL DEFAULT 'ALL'")
         add_col("exams", "target_semester", "TEXT NOT NULL DEFAULT 'ALL'")
 
@@ -443,6 +463,7 @@ def init_db() -> None:
             user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             email TEXT NOT NULL,
             otp_code TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
             expires_at TEXT NOT NULL,
             used INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL

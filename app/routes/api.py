@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request, session
@@ -27,6 +28,24 @@ _COUNTING_EVENTS = {
 
 def _slugify(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:60] or new_id("p")
+
+
+def _csv_safe(val) -> str:
+    s = str(val if val is not None else "")
+    return ("'" + s) if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
+
+
+def _ensure_attempt_active(db, att):
+    if not att or att["status"] != "IN_PROGRESS":
+        return False, att
+    try:
+        exp = datetime.fromisoformat(str(att["expires_at"]).replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) >= exp:
+            fin = _finalize_attempt(db, att["id"], "AUTO_SUBMITTED_TIME", "Time limit expired.", "TIME_EXPIRED", "WARN")
+            return False, fin
+    except Exception:
+        pass
+    return True, att
 
 
 def _client_ip() -> str:
@@ -208,6 +227,7 @@ def login():
         _audit(db, "LOGIN_FAILED", "FAILED", user=row, details="Blocked: account request declined")
         db.commit()
         return jsonify({"error": "Your account request was declined."}), 403
+    session.clear()
     session["user_id"] = row["id"]
     _audit(db, "LOGIN_SUCCESS", "SUCCESS", user=row, details=f"Signed in ({row['role']})")
     db.commit()
@@ -226,10 +246,11 @@ def admin_login():
         _audit(db, "LOGIN_FAILED", "FAILED", user=row if row else None, details="Failed Admin Portal login attempt")
         db.commit()
         return jsonify({"error": "Invalid administrator credentials."}), 401
-    if row["role"] != "ADMIN":
+    if row["role"] != "ADMIN" or row["account_status"] != "ACTIVE":
         _audit(db, "LOGIN_FAILED", "FAILED", user=row, details="Unauthorized non-admin attempted Admin Portal login")
         db.commit()
-        return jsonify({"error": "This portal is restricted to Master Administrator accounts only."}), 403
+        return jsonify({"error": "This portal is restricted to active Master Administrator accounts only."}), 403
+    session.clear()
     session["user_id"] = row["id"]
     _audit(db, "LOGIN_SUCCESS", "SUCCESS", user=row, details="Signed in to Admin Portal")
     db.commit()
@@ -325,26 +346,24 @@ def register_faculty():
 
 @api_bp.post("/auth/forgot-password")
 def forgot_password():
-    import random
     d = request.get_json(silent=True) or {}
     email = str(d.get("email") or "").strip().lower()
     if not email:
         return jsonify({"error": "Please enter your registered Email ID."}), 400
     db = get_db()
     u = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE email=?", (email,)).fetchone()
-    if not u:
-        return jsonify({"error": "No account found with that Email ID."}), 404
-    otp = f"{random.randint(100000, 999999)}"
-    exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
-    db.execute("UPDATE password_resets SET used=1 WHERE user_id=? AND used=0", (u["id"],))
-    db.execute(
-        "INSERT INTO password_resets (id, user_id, email, otp_code, expires_at, used, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
-        (new_id("rst"), u["id"], u["email"], otp, exp, now_iso()),
-    )
-    _audit(db, "PASSWORD_RESET_REQUESTED", "INFO", user=u, details="Requested password reset OTP")
-    db.commit()
-    send_password_reset_otp(u["email"], u["name"], otp)
-    return jsonify({"ok": True, "message": "A 6-digit OTP has been sent to your registered email (valid for 15 minutes)."})
+    if u:
+        otp = f"{secrets.randbelow(900000) + 100000}"
+        exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
+        db.execute("UPDATE password_resets SET used=1 WHERE user_id=? AND used=0", (u["id"],))
+        db.execute(
+            "INSERT INTO password_resets (id, user_id, email, otp_code, attempts, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?, 0, ?)",
+            (new_id("rst"), u["id"], u["email"], otp, exp, now_iso()),
+        )
+        _audit(db, "PASSWORD_RESET_REQUESTED", "INFO", user=u, details="Requested password reset OTP")
+        db.commit()
+        send_password_reset_otp(u["email"], u["name"], otp)
+    return jsonify({"ok": True, "message": "If an account exists for that email, a 6-digit OTP has been sent (valid for 15 minutes)."})
 
 
 @api_bp.post("/auth/reset-password")
@@ -356,23 +375,32 @@ def reset_password():
     cpw = str(d.get("confirm_password") or "")
     if not email or not otp:
         return jsonify({"error": "Email and 6-digit OTP are required."}), 400
-    if len(pw) < 6:
-        return jsonify({"error": "New password must be at least 6 characters."}), 400
+    if len(pw) < 6 or len(pw) > 128:
+        return jsonify({"error": "New password must be 6-128 characters."}), 400
     if pw != cpw:
         return jsonify({"error": "Passwords do not match."}), 400
     db = get_db()
     u = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE email=?", (email,)).fetchone()
     if not u:
-        return jsonify({"error": "Account not found."}), 404
+        return jsonify({"error": "Invalid email or OTP."}), 400
     row = db.execute(
-        "SELECT * FROM password_resets WHERE user_id=? AND otp_code=? AND used=0 ORDER BY created_at DESC LIMIT 1",
-        (u["id"], otp),
+        "SELECT * FROM password_resets WHERE user_id=? AND used=0 ORDER BY created_at DESC LIMIT 1",
+        (u["id"],),
     ).fetchone()
     if not row:
-        return jsonify({"error": "Invalid or already used OTP."}), 400
+        return jsonify({"error": "Invalid email or OTP."}), 400
     exp = datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00"))
     if datetime.now(timezone.utc) > exp:
+        db.execute("UPDATE password_resets SET used=1 WHERE id=?", (row["id"],))
+        db.commit()
         return jsonify({"error": "OTP has expired. Please request a new one."}), 400
+    if row["otp_code"] != otp:
+        new_att = int(row["attempts"] or 0) + 1
+        db.execute("UPDATE password_resets SET attempts=?, used=? WHERE id=?", (new_att, 1 if new_att >= 5 else 0, row["id"]))
+        db.commit()
+        if new_att >= 5:
+            return jsonify({"error": "Too many failed OTP attempts. Please request a new OTP."}), 400
+        return jsonify({"error": "Invalid email or OTP."}), 400
     db.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(pw), u["id"]))
     db.execute("UPDATE password_resets SET used=1 WHERE id=?", (row["id"],))
     _audit(db, "PASSWORD_RESET_COMPLETED", "SUCCESS", user=u, details="Password updated via OTP reset")
@@ -449,8 +477,9 @@ def save_draft(attempt_id: str):
     att = db.execute("SELECT * FROM attempts WHERE id=?", (attempt_id,)).fetchone()
     if not att or att["user_id"] != u["id"]:
         return jsonify({"error": "Attempt not found."}), 404
-    if att["status"] != "IN_PROGRESS":
-        return jsonify({"error": "Exam is locked.", "code": "ATTEMPT_LOCKED"}), 403
+    active, att = _ensure_attempt_active(db, att)
+    if not active:
+        return jsonify({"error": "Exam is locked or time expired.", "code": "ATTEMPT_LOCKED"}), 403
     d = request.get_json(silent=True) or {}
     pid = str(d.get("problem_id") or "")
     lang = str(d.get("language") or "python")
@@ -497,8 +526,9 @@ def run_exam_code(attempt_id: str):
     att = db.execute("SELECT * FROM attempts WHERE id=?", (attempt_id,)).fetchone()
     if not att or att["user_id"] != u["id"]:
         return jsonify({"error": "Attempt not found."}), 404
-    if att["status"] != "IN_PROGRESS":
-        return jsonify({"error": "Exam is locked.", "code": "ATTEMPT_LOCKED"}), 403
+    active, att = _ensure_attempt_active(db, att)
+    if not active:
+        return jsonify({"error": "Exam is locked or time expired.", "code": "ATTEMPT_LOCKED"}), 403
     d = request.get_json(silent=True) or {}
     pid = str(d.get("problem_id") or "")
     p = db.execute("SELECT p.* FROM exam_problems ep JOIN problems p ON p.id=ep.problem_id WHERE ep.exam_id=? AND ep.problem_id=?", (att["exam_id"], pid)).fetchone()
@@ -522,8 +552,9 @@ def submit_exam_code(attempt_id: str):
     att = db.execute("SELECT * FROM attempts WHERE id=?", (attempt_id,)).fetchone()
     if not att or att["user_id"] != u["id"]:
         return jsonify({"error": "Attempt not found."}), 404
-    if att["status"] != "IN_PROGRESS":
-        return jsonify({"error": "Exam is locked.", "code": "ATTEMPT_LOCKED"}), 403
+    active, att = _ensure_attempt_active(db, att)
+    if not active:
+        return jsonify({"error": "Exam is locked or time expired.", "code": "ATTEMPT_LOCKED"}), 403
     d = request.get_json(silent=True) or {}
     pid = str(d.get("problem_id") or "")
     p = db.execute("SELECT p.*, ep.points_override FROM exam_problems ep JOIN problems p ON p.id=ep.problem_id WHERE ep.exam_id=? AND ep.problem_id=?", (att["exam_id"], pid)).fetchone()
@@ -718,11 +749,13 @@ def practice_submit(problem_id: str):
 def practice_leaderboard(problem_id: str):
     db = get_db()
     u = current_user()
-    # Take each user's latest ACCEPTED submission so re-submitting updates their entry immediately
+    # Take each user's latest ACCEPTED practice submission (never leak exam-only attempts)
     rows = db.execute(
-        """SELECT s.user_id, u.role, u.department, u.roll_no, s.language, s.execution_ms, s.time_taken_sec, s.created_at
-           FROM submissions s JOIN users u ON u.id=s.user_id
-           WHERE s.problem_id=? AND s.status='ACCEPTED'
+        """SELECT s.user_id, u.department, s.language, s.execution_ms, s.time_taken_sec, s.created_at
+           FROM submissions s
+           JOIN users u ON u.id=s.user_id
+           JOIN problems p ON p.id=s.problem_id
+           WHERE s.problem_id=? AND s.status='ACCEPTED' AND s.attempt_id IS NULL AND p.is_practice_visible=1
            ORDER BY s.created_at DESC""",
         (problem_id,),
     ).fetchall()
@@ -744,7 +777,7 @@ def practice_leaderboard(problem_id: str):
         is_me = r["user_id"] == u["id"]
         entry = {
             "rank": idx + 1,
-            "display_id": "You" if is_me else actor_label_for_user(r["user_id"], r["role"], r["department"], r["roll_no"]),
+            "display_id": "You" if is_me else anon_label(r["user_id"]),
             "is_me": is_me,
             "department": r["department"],
             "language": r["language"],
@@ -1067,7 +1100,7 @@ def admin_export_users_csv():
     writer.writerow(["ID", "Name", "Role", "Status", "Department", "Year", "Section", "Semester", "Email", "Mobile", "Joined"])
     for r in rows:
         uid_label = "ADMIN" if r["role"] == "ADMIN" else (r["roll_no"] or actor_label_for_user(r["id"], r["role"], r["department"]))
-        writer.writerow([uid_label, r["name"], r["role"], r["account_status"], r["department"], r["year"] or "", r["section"] or "", r["semester"], r["email"], r["mobile"], r["created_at"]])
+        writer.writerow([_csv_safe(uid_label), _csv_safe(r["name"]), _csv_safe(r["role"]), _csv_safe(r["account_status"]), _csv_safe(r["department"]), _csv_safe(r["year"] or ""), _csv_safe(r["section"] or ""), _csv_safe(r["semester"]), _csv_safe(r["email"]), _csv_safe(r["mobile"]), _csv_safe(r["created_at"])])
     return Response(
         buf.getvalue(),
         mimetype="text/csv; charset=utf-8",
@@ -1290,8 +1323,8 @@ def admin_export_audit_csv():
     writer.writerow(["Timestamp (UTC)", "Actor ID", "Role", "Department", "Event / Action", "Status", "Details", "IP Address", "Browser / Device"])
     for r in rows:
         writer.writerow([
-            r["created_at"], r["actor_label"], r["role"], r["department"],
-            r["event_type"], r["status"], r["details"], r["ip_address"], r["user_agent"],
+            _csv_safe(r["created_at"]), _csv_safe(r["actor_label"]), _csv_safe(r["role"]), _csv_safe(r["department"]),
+            _csv_safe(r["event_type"]), _csv_safe(r["status"]), _csv_safe(r["details"]), _csv_safe(r["ip_address"]), _csv_safe(r["user_agent"]),
         ])
     fname = f"campusrank-audit-logs-{role_f.lower()}.csv"
     return Response(
@@ -1405,7 +1438,7 @@ def export_csv(exam_id: str):
     writer = csv.writer(buf)
     writer.writerow(["Candidate ID", "Department", "Semester", "Status", "Violations", "Score", "Max Score", "Started At", "Submitted At"])
     for a in rows:
-        writer.writerow([anon_label(a["user_id"]), a["department"], a["semester"], a["status"], a["violation_count"], a["total_score"], a["max_score"], a["started_at"], a["submitted_at"] or ""])
+        writer.writerow([_csv_safe(anon_label(a["user_id"])), _csv_safe(a["department"]), _csv_safe(a["semester"]), _csv_safe(a["status"]), a["violation_count"], a["total_score"], a["max_score"], _csv_safe(a["started_at"]), _csv_safe(a["submitted_at"] or "")])
     return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": 'attachment; filename="exam-results-anonymized.csv"'})
 
 

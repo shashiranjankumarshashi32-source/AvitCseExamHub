@@ -127,7 +127,7 @@
   let curLang = document.getElementById('lang-sel').value;
   let ctab = 'res', lastRun = null, startedAt = Date.now(), lbCache = null;
   const localDrafts = {};
-  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const fmt = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
 
   setInterval(() => { document.getElementById('stopwatch').textContent = `⏱ ${fmt(Math.floor((Date.now() - startedAt) / 1000))}`; }, 1000);
@@ -242,12 +242,18 @@
   async function doRun() {
     const body = { language: curLang, code: editor.getValue() };
     if (ctab === 'cus') body.custom_input = document.getElementById('cus-in')?.value || '';
-    lastRun = (await (await fetch(`/api/practice/${PROB.id}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).run;
+    const r = await fetch(`/api/practice/${PROB.id}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) return pyToast(d.error || 'Run failed', 'err');
+    lastRun = d.run;
     ctab = 'res'; renderC();
   }
   async function doSubmit() {
     const taken = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-    const sub = (await (await fetch(`/api/practice/${PROB.id}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: curLang, code: editor.getValue(), time_taken_sec: taken }) })).json()).submission;
+    const r = await fetch(`/api/practice/${PROB.id}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: curLang, code: editor.getValue(), time_taken_sec: taken }) });
+    const d = await r.json();
+    if (!r.ok) return pyToast(d.error || 'Submit failed', 'err');
+    const sub = d.submission;
     lastRun = sub; SUBS.unshift(sub); lbCache = null; ctab = 'res'; renderC();
     try {
       lbCache = await (await fetch(`/api/practice/${PROB.id}/leaderboard`)).json();

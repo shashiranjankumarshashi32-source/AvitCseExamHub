@@ -18,10 +18,27 @@ from typing import Any
 
 def extract_text_from_docx(raw_bytes: bytes) -> str:
     """Extract paragraphs and tables from a Microsoft Word (.docx) file."""
+    max_xml = 10 * 1024 * 1024
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
         if "word/document.xml" not in zf.namelist():
             raise ValueError("Invalid .docx file: missing word/document.xml")
-        xml_bytes = zf.read("word/document.xml")
+        info = zf.getinfo("word/document.xml")
+        if info.file_size > max_xml:
+            raise ValueError("Document XML exceeds maximum allowed size.")
+        chunks = []
+        total = 0
+        with zf.open(info, "r") as f:
+            while True:
+                buf = f.read(65536)
+                if not buf:
+                    break
+                total += len(buf)
+                if total > max_xml:
+                    raise ValueError("Document XML exceeds maximum allowed decompressed size.")
+                chunks.append(buf)
+        xml_bytes = b"".join(chunks)
+    if b"<!DOCTYPE" in xml_bytes[:4096] or b"<!ENTITY" in xml_bytes[:4096]:
+        raise ValueError("Unsafe XML DTD declarations are not allowed.")
     root = ET.fromstring(xml_bytes)
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     lines: list[str] = []
@@ -48,9 +65,9 @@ def extract_text_from_pdf(raw_bytes: bytes) -> str:
         blob = m.group(1)
         data = None
         try:
-            data = zlib.decompress(blob)
+            data = zlib.decompressobj().decompress(blob, 2 * 1024 * 1024)
         except Exception:
-            data = blob
+            data = blob[: 2 * 1024 * 1024]
         if b"BT" not in data and b"Tj" not in data and b"TJ" not in data:
             continue
         text = data.decode("latin-1", errors="ignore")
@@ -272,6 +289,8 @@ def _extract_section(block: str, label_regex: str) -> str:
 
 
 def parse_uploaded_paper(filename: str, raw_bytes: bytes) -> dict[str, Any]:
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise ValueError("Uploaded file exceeds 5 MB limit.")
     """Unified entry point returning extracted questions and any warnings."""
     ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else "txt"
     warnings: list[str] = []

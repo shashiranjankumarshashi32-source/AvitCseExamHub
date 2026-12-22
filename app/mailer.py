@@ -1,6 +1,7 @@
 """Lightweight background SMTP mailer for AvitCseExamHub (zero external dependencies)."""
 from __future__ import annotations
 
+import html
 import os
 import smtplib
 import threading
@@ -15,7 +16,7 @@ def _send_async(to_email: str, subject: str, html_body: str, text_body: str) -> 
     sender = os.environ.get("SMTP_FROM", "").strip() or user or "noreply@avitcseexamhub.local"
 
     if not host or not user or not pw:
-        print(f"[MAILER-DRYRUN] To: {to_email} | Subject: {subject}\n{text_body}")
+        print(f"[MAILER-DRYRUN] To: {to_email} | Subject: {subject}")
         return
 
     def _worker():
@@ -40,6 +41,8 @@ def _send_async(to_email: str, subject: str, html_body: str, text_body: str) -> 
 
 
 def send_welcome_email(to_email: str, name: str, role: str, unique_id: str) -> None:
+    safe_name = html.escape(str(name or ""), quote=True)
+    safe_id = html.escape(str(unique_id or ""), quote=True)
     role_label = "Faculty / Staff" if role == "FACULTY" else "Student"
     approver = "Master Administrator" if role == "FACULTY" else "Faculty"
     subject = f"Welcome to AvitCseExamHub — Registration Received ({unique_id})"
@@ -53,9 +56,9 @@ def send_welcome_email(to_email: str, name: str, role: str, unique_id: str) -> N
     html_body = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
       <h2 style="color:#1d4ed8;margin-top:0;">Welcome to <span style="color:#2563eb;">AvitCse</span><span style="color:#991b1b;">ExamHub</span></h2>
-      <p>Hello <strong>{name}</strong>,</p>
+      <p>Hello <strong>{safe_name}</strong>,</p>
       <p>Your <strong>{role_label}</strong> registration has been received.</p>
-      <p style="background:#f8fafc;padding:12px;border-radius:8px;font-family:monospace;"><strong>Unique ID:</strong> {unique_id}</p>
+      <p style="background:#f8fafc;padding:12px;border-radius:8px;font-family:monospace;"><strong>Unique ID:</strong> {safe_id}</p>
       <p>Your account is currently <strong>pending approval</strong> by the {approver}. We will send you an email as soon as your account is activated.</p>
       <p style="color:#64748b;font-size:12px;">— AvitCseExamHub · AVIT CSE Coding &amp; Assessment Platform</p>
     </div>
@@ -64,6 +67,8 @@ def send_welcome_email(to_email: str, name: str, role: str, unique_id: str) -> N
 
 
 def send_approval_email(to_email: str, name: str, role: str, unique_id: str) -> None:
+    safe_name = html.escape(str(name or ""), quote=True)
+    safe_id = html.escape(str(unique_id or ""), quote=True)
     role_label = "Faculty / Staff" if role == "FACULTY" else "Student"
     subject = f"AvitCseExamHub Account Approved — You Can Sign In Now ({unique_id})"
     text_body = (
@@ -75,8 +80,8 @@ def send_approval_email(to_email: str, name: str, role: str, unique_id: str) -> 
     html_body = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
       <h2 style="color:#059669;margin-top:0;">Account Approved!</h2>
-      <p>Hello <strong>{name}</strong>,</p>
-      <p>Your <strong>{role_label}</strong> account (<code>{unique_id}</code>) on <strong>AvitCseExamHub</strong> has been approved.</p>
+      <p>Hello <strong>{safe_name}</strong>,</p>
+      <p>Your <strong>{role_label}</strong> account (<code>{safe_id}</code>) on <strong>AvitCseExamHub</strong> has been approved.</p>
       <p>You can now sign in with your registered email and password.</p>
       <p style="color:#64748b;font-size:12px;">— AvitCseExamHub · AVIT CSE Coding &amp; Assessment Platform</p>
     </div>
@@ -85,6 +90,8 @@ def send_approval_email(to_email: str, name: str, role: str, unique_id: str) -> 
 
 
 def send_password_reset_otp(to_email: str, name: str, otp_code: str) -> None:
+    safe_name = html.escape(str(name or ""), quote=True)
+    safe_otp = html.escape(str(otp_code or ""), quote=True)
     subject = "AvitCseExamHub — Password Reset OTP"
     text_body = (
         f"Hello {name},\n\n"
@@ -95,9 +102,9 @@ def send_password_reset_otp(to_email: str, name: str, otp_code: str) -> None:
     html_body = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
       <h2 style="color:#1d4ed8;margin-top:0;">Password Reset Request</h2>
-      <p>Hello <strong>{name}</strong>,</p>
+      <p>Hello <strong>{safe_name}</strong>,</p>
       <p>Use the 6-digit OTP below to reset your <strong>AvitCseExamHub</strong> password (valid for 15 minutes):</p>
-      <div style="font-size:28px;font-weight:800;letter-spacing:6px;background:#eff6ff;color:#1d4ed8;padding:14px;text-align:center;border-radius:8px;margin:14px 0;">{otp_code}</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:6px;background:#eff6ff;color:#1d4ed8;padding:14px;text-align:center;border-radius:8px;margin:14px 0;">{safe_otp}</div>
       <p style="color:#64748b;font-size:12px;">If you did not request this, you can safely ignore this email.</p>
     </div>
     """

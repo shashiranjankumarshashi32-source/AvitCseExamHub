@@ -272,9 +272,17 @@ def attempt_view(attempt_id: str):
     att_row = db.execute("SELECT * FROM attempts WHERE id=?", (attempt_id,)).fetchone()
     if not att_row:
         return render_template("error.html", code=404, message="Attempt not found."), 404
-    if att_row["user_id"] != u["id"] and u["role"] != "FACULTY":
+    if att_row["user_id"] != u["id"] and u["role"] not in ("FACULTY", "ADMIN"):
         return render_template("error.html", code=403, message="Access denied."), 403
     att = dict(att_row)
+    if att["status"] == "IN_PROGRESS" and att["user_id"] == u["id"]:
+        try:
+            exp = datetime.fromisoformat(str(att["expires_at"]).replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) >= exp:
+                from .api import _finalize_attempt
+                att = _finalize_attempt(db, att["id"], "AUTO_SUBMITTED_TIME", "Time limit expired.", "TIME_EXPIRED", "WARN") or att
+        except Exception:
+            pass
     exam = dict(db.execute("SELECT * FROM exams WHERE id=?", (att["exam_id"],)).fetchone())
     exam["allowed_languages"] = json.loads(exam["allowed_languages_json"] or '["python","java","sql"]')
 
