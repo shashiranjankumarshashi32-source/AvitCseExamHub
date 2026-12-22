@@ -10,42 +10,47 @@
   </div>
 
   <!-- PRACTICE PROGRESS & STREAK HUB -->
-  <div class="card" style="margin-bottom:18px;">
+  <div class="card" style="margin-bottom:18px;border-top:3px solid var(--primary);">
     <div class="grid-2" style="align-items:center;gap:24px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;">Overall Mastery</span>
-          <strong class="mono" style="font-size:16px;color:var(--primary);">{{ summary.solved }} / {{ summary.total }} ({{ summary.pct }}%)</strong>
+      <div style="display:flex;align-items:center;gap:18px;">
+        <div style="position:relative;width:78px;height:78px;flex-shrink:0;">
+          <svg viewBox="0 0 36 36" style="width:78px;height:78px;transform:rotate(-90deg);">
+            <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--surface-2)" stroke-width="3.2" />
+            <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-dasharray="{{ summary.pct }}, 100" stroke-linecap="round" />
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;" class="mono">{{ summary.pct }}%</div>
         </div>
-        <div style="height:10px;background:var(--surface-2);border-radius:99px;overflow:hidden;">
-          <div style="height:100%;width:{{ summary.pct }}%;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width 0.3s;"></div>
-        </div>
-        <div style="display:flex;gap:14px;margin-top:12px;font-size:13px;">
-          <span>🔥 <strong>{{ summary.streak }}</strong> day streak</span>
+        <div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Overall Mastery</div>
+          <div class="mono" style="font-size:20px;font-weight:800;color:var(--text);margin:2px 0;">{{ summary.solved }} <span style="font-size:14px;color:var(--muted);font-weight:500;">/ {{ summary.total }} solved</span></div>
+          <span class="badge b-amber" style="margin-top:4px;display:inline-block;">🔥 {{ summary.streak }} day streak</span>
         </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Easy</span><strong class="mono">{{ summary.easy_solved }}/{{ summary.easy_total }}</strong></div>
-          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.easy_solved / summary.easy_total) * 100) if summary.easy_total else 0 }}%;background:#10b981;"></div></div>
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Medium</span><strong class="mono">{{ summary.med_solved }}/{{ summary.med_total }}</strong></div>
-          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.med_solved / summary.med_total) * 100) if summary.med_total else 0 }}%;background:#f59e0b;"></div></div>
-        </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Hard</span><strong class="mono">{{ summary.hard_solved }}/{{ summary.hard_total }}</strong></div>
-          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.hard_solved / summary.hard_total) * 100) if summary.hard_total else 0 }}%;background:#ef4444;"></div></div>
-        </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+        <button type="button" onclick="quickDiff('Easy')" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#10b981;"><span>Easy</span><span class="mono">{{ summary.easy_solved }}/{{ summary.easy_total }}</span></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:6px;"><div style="height:100%;width:{{ ((summary.easy_solved / summary.easy_total) * 100) if summary.easy_total else 0 }}%;background:#10b981;"></div></div>
+        </button>
+        <button type="button" onclick="quickDiff('Medium')" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#f59e0b;"><span>Medium</span><span class="mono">{{ summary.med_solved }}/{{ summary.med_total }}</span></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:6px;"><div style="height:100%;width:{{ ((summary.med_solved / summary.med_total) * 100) if summary.med_total else 0 }}%;background:#f59e0b;"></div></div>
+        </button>
+        <button type="button" onclick="quickDiff('Hard')" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#ef4444;"><span>Hard</span><span class="mono">{{ summary.hard_solved }}/{{ summary.hard_total }}</span></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:6px;"><div style="height:100%;width:{{ ((summary.hard_solved / summary.hard_total) * 100) if summary.hard_total else 0 }}%;background:#ef4444;"></div></div>
+        </button>
       </div>
     </div>
 
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-      <button class="btn btn-outline btn-sm topic-chip active" data-topic="">All Topics</button>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;" id="topic-strip">
+      <button class="btn btn-primary btn-sm topic-chip active" data-topic="" style="border-radius:99px;">All Topics</button>
       {% for tp in summary.topics %}
-      <button class="btn btn-outline btn-sm topic-chip" data-topic="{{ tp.topic }}">{{ tp.topic }} <span class="mono" style="opacity:0.65;">{{ tp.solved }}/{{ tp.total }}</span></button>
+      <button class="btn btn-outline btn-sm topic-chip {{ 'extra-topic' if loop.index > 10 else '' }}" data-topic="{{ tp.topic }}" style="border-radius:99px;{{ 'display:none;' if loop.index > 10 else '' }}">{{ tp.topic }} <span class="mono" style="opacity:0.65;">{{ tp.solved }}/{{ tp.total }}</span></button>
       {% endfor %}
+      {% if summary.topics | length > 10 %}
+      <button type="button" class="btn btn-outline btn-sm" id="btn-more-topics" onclick="toggleMoreTopics()" style="border-radius:99px;border-style:dashed;">+ Show all ({{ summary.topics | length }})</button>
+      {% endif %}
     </div>
   </div>
 
@@ -129,6 +134,18 @@
       apply();
     });
   });
+
+  window.quickDiff = (diff) => {
+    fd.value = fd.value === diff ? '' : diff;
+    apply();
+  };
+  let topicsExpanded = false;
+  window.toggleMoreTopics = () => {
+    topicsExpanded = !topicsExpanded;
+    document.querySelectorAll('.extra-topic').forEach((el) => { el.style.display = topicsExpanded ? 'inline-flex' : 'none'; });
+    const b = document.getElementById('btn-more-topics');
+    if (b) b.textContent = topicsExpanded ? '− Show fewer' : `+ Show all ({{ summary.topics | length }})`;
+  };
 
   const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const fmtSec = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
