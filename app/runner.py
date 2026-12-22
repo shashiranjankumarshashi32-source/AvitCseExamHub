@@ -129,7 +129,7 @@ def auto_generate_starter(problem_type: str = "DSA", title: str = "", topic: str
         "python": (
             "class Solution:\n"
             "    def solve(self):\n"
-            "        \n"
+            "        pass\n"
         ),
         "java": (
             "class Solution {\n"

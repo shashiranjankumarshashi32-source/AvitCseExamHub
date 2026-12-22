@@ -18,7 +18,9 @@
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:20px;">
       <a class="brand" href="{{ url_for('views.admin_portal' if current_user.role == 'ADMIN' else ('views.faculty_overview' if current_user.role == 'FACULTY' else 'views.dashboard')) }}" style="gap:10px;">
-        <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:54px;width:auto;object-fit:contain;" />
+        <span style="background:rgba(255,255,255,0.95);padding:2px 8px;border-radius:8px;display:inline-flex;align-items:center;">
+          <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:44px;width:auto;object-fit:contain;" />
+        </span>
         <span style="font-size:19px;font-weight:800;letter-spacing:-0.02em;"><span style="color:#2563eb;">AvitCse</span><span style="color:#991b1b;">ExamHub</span></span>
       </a>
       <nav class="nav">
@@ -41,7 +43,7 @@
         <span data-theme-label>Dark</span>
       </button>
       <div style="position:relative;" id="profile-menu-wrap">
-        <button type="button" class="user-chip" id="profile-menu-btn" onclick="window.toggleProfileMenu(event)" style="cursor:pointer;border:1px solid var(--border);background:var(--surface);">
+        <button type="button" class="user-chip" id="profile-menu-btn" onclick="window.toggleProfileMenu(event)" style="cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);">
           <div class="avatar">{{ current_user.name | initials }}</div>
           <div style="text-align:left;">
             <strong>{{ current_user.name }}</strong>
@@ -57,7 +59,7 @@
               <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ current_user.name }}</div>
               <div style="display:flex;gap:6px;align-items:center;margin-top:3px;">
                 <span class="badge {{ 'b-amber' if current_user.role=='ADMIN' else ('b-indigo' if current_user.role=='FACULTY' else 'b-green') }}">{{ current_user.role }}</span>
-                <span class="badge b-green">{{ current_user.account_status }}</span>
+                <span class="badge b-green">{{ current_user.account_status or 'ACTIVE' }}</span>
               </div>
             </div>
           </div>

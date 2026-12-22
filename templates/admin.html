@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Admin Master Portal — CampusRank{% endblock %}
+{% block title %}Admin Master Portal — AvitCseExamHub{% endblock %}
 {% block content %}
 <main class="container">
   <div class="page-head">
@@ -376,7 +376,7 @@
             </div>
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('user-modal-root').innerHTML=''">✕</button>
           </div>
-          <div class="kpi-grid" style="margin-bottom:14px;">
+          <div class="kpi-grid" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));">
             <div class="kpi"><span>Problems Solved</span><strong>${st.problems_solved}</strong></div>
             <div class="kpi"><span>Submissions</span><strong>${st.total_submissions}</strong></div>
             <div class="kpi"><span>Top 10 Ranks</span><strong style="color:var(--primary);">${st.top10_ranks}</strong></div>
