@@ -6,7 +6,14 @@
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
       <h1 style="margin:0;font-size:24px;">{{ exam.title }}</h1>
-      {% if exam.proctoring_enabled %}
+      {% if is_mobile and current_user.role == 'STUDENT' %}
+    <div style="background:var(--danger-soft);border:1px solid var(--danger);border-radius:10px;padding:14px 18px;margin-bottom:16px;color:var(--danger);">
+      <strong>💻 Laptop / Desktop PC Required</strong>
+      <div style="font-size:13px;margin-top:4px;">Exams cannot be started or attempted on a mobile phone or tablet (Android / iOS). You can still browse <strong>Problems</strong> and <strong>My Results</strong> on your phone, and open this exam on a Laptop or PC.</div>
+    </div>
+    {% endif %}
+
+    {% if exam.proctoring_enabled %}
         <span class="badge b-amber">⚠ {{ exam.max_violations - 1 }} Warnings → Lock #{{ exam.max_violations }}</span>
       {% else %}
         <span class="badge b-green">Open Mode</span>
@@ -19,6 +26,13 @@
       <div class="kpi"><span>Marks</span><strong>{{ exam.total_points }}</strong></div>
       <div class="kpi"><span>Languages</span><strong class="mono" style="font-size:13px;padding-top:8px;">{{ exam.allowed_languages | map('upper') | join(' · ') }}</strong></div>
     </div>
+
+    {% if is_mobile and current_user.role == 'STUDENT' %}
+    <div style="background:var(--danger-soft);border:1px solid var(--danger);border-radius:10px;padding:14px 18px;margin-bottom:16px;color:var(--danger);">
+      <strong>💻 Laptop / Desktop PC Required</strong>
+      <div style="font-size:13px;margin-top:4px;">Exams cannot be started or attempted on a mobile phone or tablet (Android / iOS). You can still browse <strong>Problems</strong> and <strong>My Results</strong> on your phone, and open this exam on a Laptop or PC.</div>
+    </div>
+    {% endif %}
 
     {% if exam.proctoring_enabled %}
     <div style="background:var(--warn-soft);border:1px solid rgba(217,119,6,0.35);border-radius:10px;padding:14px 18px;margin-bottom:16px;">

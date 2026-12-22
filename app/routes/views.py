@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, redirect, render_template, session, url_for
 
-from ..auth import admin_required, current_user, faculty_required, login_required
+from ..auth import admin_required, current_user, faculty_required, is_mobile_request, login_required
 from ..db import actor_label_for_user, anon_label, get_db, log_audit, now_iso
 from ..runner import get_available_languages, get_sql_schema_tables
 
@@ -261,7 +261,7 @@ def exam_gate(exam_id: str):
     att = db.execute("SELECT * FROM attempts WHERE exam_id=? AND user_id=?", (e["id"], u["id"])).fetchone()
     if att and att["status"] != "IN_PROGRESS":
         return redirect(url_for("views.attempt_view", attempt_id=att["id"]))
-    return render_template("exam_gate.html", exam=e, attempt=dict(att) if att else None)
+    return render_template("exam_gate.html", exam=e, attempt=dict(att) if att else None, is_mobile=is_mobile_request())
 
 
 @views_bp.route("/attempt/<attempt_id>")

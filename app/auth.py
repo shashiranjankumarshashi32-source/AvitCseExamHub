@@ -2,12 +2,20 @@
 from __future__ import annotations
 
 from functools import wraps
+import re
 from typing import Callable
 
-from flask import g, jsonify, redirect, session, url_for
+from flask import g, jsonify, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import get_db
+
+_MOBILE_UA_RE = re.compile(r"android|iphone|ipad|ipod|mobile|windows phone|webos|blackberry|opera mini|iemobile", re.I)
+
+
+def is_mobile_request() -> bool:
+    ua = request.headers.get("User-Agent") or ""
+    return bool(_MOBILE_UA_RE.search(ua))
 
 
 def hash_password(password: str) -> str:

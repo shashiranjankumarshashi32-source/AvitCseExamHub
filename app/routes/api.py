@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request, session
 
-from ..auth import api_admin_required, api_faculty_required, api_login_required, current_user, hash_password, verify_password
+from ..auth import api_admin_required, api_faculty_required, api_login_required, current_user, hash_password, is_mobile_request, verify_password
 from ..db import actor_label_for_user, anon_label, get_db, log_audit, new_id, now_iso
 from ..mailer import send_approval_email, send_password_reset_otp, send_welcome_email
 from ..plagiarism import compute_similarity_pairs
@@ -402,6 +402,10 @@ def start_exam(exam_id: str):
         return jsonify({"error": "Exam is not currently published."}), 400
     if not exam_matches_user(dict(row), u):
         return jsonify({"error": "This exam is not assigned to your department or semester."}), 403
+    if is_mobile_request() and u["role"] == "STUDENT":
+        _audit(db, "EXAM_BLOCKED_MOBILE", "FAILED", user=u, details=f"Blocked mobile attempt on exam: {row['title']}")
+        db.commit()
+        return jsonify({"error": "Exams can only be attempted on a Laptop or Desktop PC. Mobile devices (Android/iOS) are not permitted."}), 403
     state = schedule_state(dict(row))
     if state == "UPCOMING":
         return jsonify({"error": "This scheduled exam has not started yet."}), 400
