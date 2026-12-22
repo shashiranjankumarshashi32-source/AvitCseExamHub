@@ -58,12 +58,12 @@
         <div class="field"><label>Full Name *</label><input class="input" name="name" required /></div>
         <div class="grid-2">
           <div class="field"><label>Registration No *</label><input class="input mono" name="reg_no" placeholder="REG2026009" required /></div>
-          <div class="field"><label>Year *</label><select class="select" name="year"><option value="1">1st Year</option><option value="2" selected>2nd Year</option><option value="3">3rd Year</option><option value="4">4th Year</option></select></div>
+          <div class="field"><label>Year *</label><select class="select" name="year"><option value="I">I Year</option><option value="II" selected>II Year</option><option value="III">III Year</option><option value="IV">IV Year</option></select></div>
         </div>
         <div class="grid-3">
-          <div class="field"><label>Branch *</label><select class="select" name="branch"><option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>EEE</option><option>ME</option><option>CE</option></select></div>
-          <div class="field"><label>Section *</label><select class="select" name="section"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select></div>
-          <div class="field"><label>Semester *</label><select class="select" name="semester">{% for s in range(1,9) %}<option value="{{ s }}" {{ 'selected' if s==4 }}>Sem {{ s }}</option>{% endfor %}</select></div>
+          <div class="field"><label>Department *</label><input class="input" name="branch" placeholder="e.g. CSE" required /></div>
+          <div class="field"><label>Section *</label><input class="input" name="section" placeholder="e.g. A" maxlength="5" required /></div>
+          <div class="field"><label>Semester *</label><select class="select" name="semester">{% for r in ['I','II','III','IV','V','VI','VII','VIII'] %}<option value="{{ r }}" {{ 'selected' if r=='IV' }}>Sem {{ r }}</option>{% endfor %}</select></div>
         </div>
         <div class="grid-2">
           <div class="field"><label>Email ID *</label><input class="input" type="email" name="email" required /></div>
