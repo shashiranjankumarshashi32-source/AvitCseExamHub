@@ -28,7 +28,7 @@ def current_user() -> dict | None:
         g._current_user = None
         return None
     row = get_db().execute(
-        "SELECT id, name, email, role, roll_no, mobile, department, semester, account_status, created_at FROM users WHERE id = ?",
+        "SELECT id, name, email, role, roll_no, mobile, department, semester, year, section, account_status, created_at FROM users WHERE id = ?",
         (uid,),
     ).fetchone()
     if row and row["account_status"] != "ACTIVE":
