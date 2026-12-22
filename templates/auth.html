@@ -3,32 +3,44 @@
 {% block title %}Sign In — AvitCseExamHub{% endblock %}
 {% block content %}
 <div class="auth-wrap">
-  <section class="auth-side" style="background:linear-gradient(160deg,rgba(15,23,42,0.72) 0%,rgba(30,27,75,0.62) 50%,rgba(15,23,42,0.84) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat;position:relative;">
+  <section class="auth-side" style="background:linear-gradient(155deg,rgba(10,17,40,0.86) 0%,rgba(30,27,75,0.72) 48%,rgba(15,23,42,0.92) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:44px 48px;">
     <div class="brand" style="gap:16px;align-items:center;">
-      <div style="background:#fff;padding:0;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.3);display:inline-flex;align-items:center;">
+      <div style="background:#fff;padding:0;border-radius:14px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,0.35);display:inline-flex;align-items:center;">
         <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:76px;width:auto;display:block;object-fit:cover;" />
       </div>
-      <span style="font-size:30px;font-weight:900;letter-spacing:-0.02em;text-shadow:0 2px 12px rgba(0,0,0,0.45);"><span style="color:#3b82f6;">AvitCse</span><span style="color:#b91c1c;">ExamHub</span></span>
-    </div>
-    <div>
-      <h1 style="text-shadow:0 2px 14px rgba(0,0,0,0.45);">Proctored Coding Assessments for Python, Java &amp; SQL.</h1>
-      <p style="color:#e2e8f0;text-shadow:0 1px 6px rgba(0,0,0,0.35);">Scheduled assessments with no access codes, fair 2-warning proctoring (locked on the 3rd), live Camera &amp; Mic monitoring, 122+ LeetCode-style Problems, and role-based Admin &amp; Faculty portals.</p>
-      <div class="auth-feats">
-        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>⚠ 2 Warnings → Lock #3</strong>Students get 2 chances before exam auto-submits and locks.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>📅 Scheduled Exams</strong>No codes needed — opens automatically at start time.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>🎥 Camera &amp; Mic Check</strong>Live webcam preview, mic meter &amp; sustained noise alerts.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>🛡 Two-Tier Approvals</strong>Admin approves Faculty; Faculty approves Students.</div>
+      <div>
+        <div style="font-size:30px;font-weight:900;letter-spacing:-0.025em;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,0.45);"><span style="color:#60a5fa;">AvitCse</span><span style="color:#ef4444;">ExamHub</span></div>
+        <div style="font-size:12px;color:#cbd5e1;font-weight:500;margin-top:2px;">Practice · Assess · Achieve</div>
       </div>
     </div>
-    <div style="font-size:12px;color:#cbd5e1;text-shadow:0 1px 4px rgba(0,0,0,0.4);">AvitCseExamHub · Built for 1,000+ Concurrent College Students</div>
+
+    <div style="max-width:560px;">
+      <h1 style="font-size:40px;line-height:1.12;font-weight:800;letter-spacing:-0.03em;margin:0 0 14px;text-shadow:0 2px 16px rgba(0,0,0,0.45);">Proctored Coding Assessments for Python, Java &amp; SQL.</h1>
+      <p style="color:#e2e8f0;font-size:15.5px;line-height:1.65;margin:0 0 22px;text-shadow:0 1px 6px rgba(0,0,0,0.35);">Scheduled assessments with no access codes, fair 2-warning proctoring, live Camera &amp; Mic monitoring, 123+ LeetCode-style Problems, and role-based Admin &amp; Faculty portals.</p>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;">
+        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">⚡ 123+ Challenges</span>
+        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">💻 Python · Java · SQL</span>
+        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">👥 1,000+ Concurrent Users</span>
+      </div>
+
+      <div class="auth-feats" style="gap:12px;">
+        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>⚠ 2 Warnings → Lock #3</strong>Students get 2 chances before exam auto-submits and locks.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>📅 Scheduled Exams</strong>No codes needed — opens automatically at start time.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>🎥 Camera &amp; Mic Check</strong>Live webcam preview, mic meter &amp; sustained noise alerts.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>🛡 Two-Tier Approvals</strong>Admin approves Faculty; Faculty approves Students.</div>
+      </div>
+    </div>
+
+    <div style="font-size:12px;color:#cbd5e1;text-shadow:0 1px 4px rgba(0,0,0,0.4);">AvitCseExamHub · Built for AVIT CSE Coding &amp; Assessment</div>
   </section>
 
-  <section class="auth-form-col">
-    <div class="auth-card" style="border-top:4px solid var(--primary);box-shadow:0 20px 50px rgba(15,23,42,0.10);">
-      <div style="margin-bottom:16px;">
+  <section class="auth-form-col" style="background:radial-gradient(circle at top right,rgba(79,70,229,0.08),transparent 55%),var(--bg);">
+    <div class="auth-card" style="border-radius:18px;border:1px solid var(--border);border-top:4px solid var(--primary);box-shadow:0 24px 60px rgba(15,23,42,0.12);padding:30px 32px;">
+      <div style="margin-bottom:18px;">
         <span class="badge b-indigo" style="margin-bottom:8px;display:inline-block;">AVIT CSE · Coding &amp; Exam Portal</span>
-        <h2 id="auth-title" style="margin:0 0 4px;font-size:24px;">Sign In</h2>
-        <div id="auth-sub" style="font-size:12.5px;color:var(--muted);">Unified portal for Students, Faculty &amp; Administrators</div>
+        <h2 id="auth-title" style="margin:0 0 4px;font-size:25px;font-weight:800;letter-spacing:-0.02em;">Sign In</h2>
+        <div id="auth-sub" style="font-size:13px;color:var(--muted);">Unified portal for Students, Faculty &amp; Administrators</div>
       </div>
       <div class="tabs-3">
         <button class="active" data-tab="login">Login</button>
