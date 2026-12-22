@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block title %}Admin Master Portal — CampusRank{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Master Admin Portal</h1>
+      <p>Full system control: approve faculty accounts, supervise all users &amp; exams, inspect complete login and activity audit logs, and export CSV reports.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('views.faculty_overview') }}">Faculty Console ↗</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('views.practice_list') }}">Problems ↗</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Pending Faculty</span><strong style="color:{{ 'var(--danger)' if stats.pending_faculty else 'var(--accent)' }};">{{ stats.pending_faculty }}</strong></div>
+    <div class="kpi"><span>Pending Students</span><strong style="color:{{ 'var(--warn)' if stats.pending_students else 'var(--accent)' }};">{{ stats.pending_students }}</strong></div>
+    <div class="kpi"><span>Faculty Logins (24h)</span><strong style="color:var(--primary);" id="kpi-fac-24h">{{ stats.faculty_logins_24h }}</strong></div>
+    <div class="kpi"><span>Student Logins (24h)</span><strong style="color:var(--accent);" id="kpi-stu-24h">{{ stats.student_logins_24h }}</strong></div>
+    <div class="kpi"><span>Failed Logins (24h)</span><strong style="color:{{ 'var(--danger)' if stats.failed_logins_24h else 'var(--muted)' }};" id="kpi-fail-24h">{{ stats.failed_logins_24h }}</strong></div>
+    <div class="kpi"><span>Total Audit Events</span><strong id="kpi-total-logs">{{ stats.total_logs }}</strong></div>
+  </div>
+
+  <div class="subtabs">
+    <button class="subtab active" data-at="audit">🛡 Login &amp; Audit Logs ({{ stats.total_logs }})</button>
+    <button class="subtab" data-at="fac-approvals">✅ Faculty Approvals {% if stats.pending_faculty %}({{ stats.pending_faculty }}){% endif %}</button>
+    <button class="subtab" data-at="stu-approvals">🎓 Student Approvals {% if stats.pending_students %}({{ stats.pending_students }}){% endif %}</button>
+    <button class="subtab" data-at="users">👥 All Users ({{ stats.total_users }})</button>
+    <button class="subtab" data-at="exams">📅 All Exams ({{ stats.total_exams }})</button>
+  </div>
+
+  <!-- AUDIT & LOGIN LOGS (ADMIN ONLY) -->
+  <section id="at-audit">
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0 0 2px;">Complete Login &amp; Action Audit Logs</h3>
+          <div style="font-size:12.5px;color:var(--muted);">
+            Contains every login, logout, registration, approval, exam event, violation, submission, paper import, and admin action across <strong>Admin</strong>, <strong>Faculty</strong>, and <strong>Students</strong>.
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-audit-refresh">↻ Refresh</button>
+          <button type="button" class="btn btn-success btn-sm" id="btn-audit-csv">⬇ Export CSV</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+        <div class="field" style="margin:0;">
+          <label>Filter by Role</label>
+          <select class="select" id="aud-role">
+            <option value="ALL">All Roles</option>
+            <option value="FACULTY">Faculty</option>
+            <option value="STUDENT">Student</option>
+            <option value="ADMIN">Admin</option>
+            <option value="UNKNOWN">Unknown</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Filter by Action</label>
+          <select class="select" id="aud-event">
+            <option value="ALL">All Actions</option>
+            {% for ev in event_types %}<option value="{{ ev }}">{{ ev }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Status</label>
+          <select class="select" id="aud-status">
+            <option value="ALL">All Statuses</option>
+            <option value="SUCCESS">SUCCESS</option>
+            <option value="FAILED">FAILED</option>
+            <option value="INFO">INFO</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Sort By</label>
+          <select class="select" id="aud-sort">
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="role">Role (A → Z)</option>
+            <option value="action">Action (A → Z)</option>
+            <option value="actor">Actor ID (A → Z)</option>
+            <option value="status">Status (A → Z)</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Search</label>
+          <input class="input" id="aud-q" placeholder="ID, IP, detail..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap"><table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Actor ID</th>
+          <th>Role / Dept</th>
+          <th>Action / Event</th>
+          <th>Status</th>
+          <th>Details</th>
+          <th>IP Address</th>
+          <th>Browser / Device</th>
+        </tr>
+      </thead>
+      <tbody id="aud-tbody">
+        {% for log in audit_logs %}
+        <tr>
+          <td style="font-size:12px;white-space:nowrap;color:var(--muted);">{{ log.created_at | fmt_dt }}</td>
+          <td class="mono"><strong>{{ log.actor_label }}</strong></td>
+          <td>
+            <span class="badge {{ 'b-amber' if log.role=='ADMIN' else ('b-indigo' if log.role=='FACULTY' else ('b-green' if log.role=='STUDENT' else 'b-gray')) }}">{{ log.role }}</span>
+            {% if log.department %}<span style="font-size:11px;color:var(--muted);">{{ log.department }}</span>{% endif %}
+          </td>
+          <td class="mono" style="font-size:12px;">{{ log.event_type }}</td>
+          <td><span class="badge {{ 'b-green' if log.status=='SUCCESS' else ('b-red' if log.status=='FAILED' else 'b-gray') }}">{{ log.status }}</span></td>
+          <td style="font-size:12.5px;max-width:290px;">{{ log.details }}</td>
+          <td class="mono" style="font-size:12px;">{{ log.ip_address or '—' }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ log.user_agent or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:26px;">No audit log events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <div id="aud-count" style="font-size:12px;color:var(--muted);margin-top:8px;">Showing {{ audit_logs | length }} event(s).</div>
+  </section>
+
+  <!-- FACULTY APPROVALS (ADMIN ONLY) -->
+  <section id="at-fac-approvals" style="display:none;">
+    <div class="card">
+      <h3 style="margin:0 0 8px;">Pending Faculty / Staff Account Approvals</h3>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">Only the Master Administrator can approve or reject Faculty/Staff registrations.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Faculty ID</th><th>Department</th><th>Requested At</th><th style="text-align:right;">Decision</th></tr></thead>
+        <tbody>
+          {% for f in pending_faculty %}
+          <tr>
+            <td class="mono"><strong>{{ f.display_id }}</strong></td>
+            <td>{{ f.department }}</td>
+            <td style="font-size:12px;color:var(--muted);">{{ f.created_at | fmt_dt }}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button class="btn btn-success btn-sm" onclick="decideFac('{{ f.id }}','approve')">Approve Faculty</button>
+              <button class="btn btn-danger btn-sm" onclick="decideFac('{{ f.id }}','reject')">Reject</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">No pending faculty registrations.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- STUDENT APPROVALS (MASTER OVERRIDE) -->
+  <section id="at-stu-approvals" style="display:none;">
+    <div class="card">
+      <h3 style="margin:0 0 8px;">Pending Student Account Approvals</h3>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">Students are normally approved by Faculty. As Master Admin, you can also approve or reject any pending student here.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Student ID</th><th>Department</th><th>Semester</th><th>Requested At</th><th style="text-align:right;">Decision</th></tr></thead>
+        <tbody>
+          {% for s in pending_students %}
+          <tr>
+            <td class="mono"><strong>{{ s.display_id }}</strong></td>
+            <td>{{ s.department }}</td>
+            <td>Sem {{ s.semester }}</td>
+            <td style="font-size:12px;color:var(--muted);">{{ s.created_at | fmt_dt }}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button class="btn btn-success btn-sm" onclick="decideStu('{{ s.id }}','approve')">Approve Student</button>
+              <button class="btn btn-danger btn-sm" onclick="decideStu('{{ s.id }}','reject')">Reject</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">No pending student registrations.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- ALL USERS -->
+  <section id="at-users" style="display:none;">
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <select class="select" id="usr-role-filter" style="width:150px;">
+        <option value="">All Roles</option><option value="ADMIN">Admin</option><option value="FACULTY">Faculty</option><option value="STUDENT">Student</option>
+      </select>
+      <select class="select" id="usr-stat-filter" style="width:150px;">
+        <option value="">All Statuses</option><option value="ACTIVE">ACTIVE</option><option value="PENDING">PENDING</option><option value="REJECTED">REJECTED</option>
+      </select>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Actor ID</th><th>Role</th><th>Status</th><th>Department</th><th>Semester</th><th>Joined</th><th style="text-align:right;">Manage</th></tr></thead>
+      <tbody id="usr-tbody">
+        {% for u in users %}
+        <tr data-role="{{ u.role }}" data-status="{{ u.account_status }}">
+          <td class="mono"><strong>{{ u.display_id }}</strong></td>
+          <td><span class="badge {{ 'b-amber' if u.role=='ADMIN' else ('b-indigo' if u.role=='FACULTY' else 'b-green') }}">{{ u.role }}</span></td>
+          <td><span class="badge {{ 'b-green' if u.account_status=='ACTIVE' else ('b-amber' if u.account_status=='PENDING' else 'b-red') }}">{{ u.account_status }}</span></td>
+          <td>{{ u.department }}</td>
+          <td>{{ u.semester }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ u.created_at | fmt_dt }}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            {% if u.role != 'ADMIN' %}
+              {% if u.account_status != 'ACTIVE' %}<button class="btn btn-success btn-sm" onclick="setUserStatus('{{ u.id }}','ACTIVE')">Activate</button>{% endif %}
+              {% if u.account_status != 'REJECTED' %}<button class="btn btn-outline btn-sm" onclick="setUserStatus('{{ u.id }}','REJECTED')">Suspend</button>{% endif %}
+            {% else %}<span class="badge b-gray">Master</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ALL EXAMS -->
+  <section id="at-exams" style="display:none;">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Title</th><th>Target</th><th>Schedule</th><th>Attempts</th><th>Violations</th><th style="text-align:right;">Actions</th></tr></thead>
+      <tbody>
+        {% for e in exams %}
+        <tr>
+          <td><strong>{{ e.title }}</strong><div style="font-size:11.5px;color:var(--muted);">{{ e.duration_minutes }} min</div></td>
+          <td><span class="badge b-gray">{{ e.target_dept or 'ALL' }}{% if e.target_semester and e.target_semester != 'ALL' %} · S{{ e.target_semester }}{% endif %}</span></td>
+          <td><span class="badge {{ 'b-green' if e.schedule_state=='LIVE' else ('b-indigo' if e.schedule_state=='UPCOMING' else 'b-gray') }}">{{ e.schedule_state }}</span></td>
+          <td class="mono">{{ e.attempt_count }}</td>
+          <td class="mono">{{ e.violations_sum }}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('views.faculty_exam_results', exam_id=e.id) }}">📊 Results &amp; Analysis</a>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('views.faculty_monitor', exam_id=e.id) }}">👁 Monitor</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  document.querySelectorAll('[data-at]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-at]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['audit','fac-approvals','stu-approvals','users','exams'].forEach((k) => {
+        document.getElementById('at-' + k).style.display = k === btn.dataset.at ? 'block' : 'none';
+      });
+    });
+  });
+
+  const fmtDt = (iso) => {
+    try { return new Date(iso).toLocaleString(undefined, { month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' }); }
+    catch { return iso || '—'; }
+  };
+  const roleBadge = (r) => r === 'ADMIN' ? 'b-amber' : (r === 'FACULTY' ? 'b-indigo' : (r === 'STUDENT' ? 'b-green' : 'b-gray'));
+  const statBadge = (s) => s === 'SUCCESS' ? 'b-green' : (s === 'FAILED' ? 'b-red' : 'b-gray');
+
+  function getAuditParams() {
+    const p = new URLSearchParams();
+    p.set('role', document.getElementById('aud-role').value);
+    p.set('event_type', document.getElementById('aud-event').value);
+    p.set('status', document.getElementById('aud-status').value);
+    p.set('sort', document.getElementById('aud-sort').value);
+    const q = document.getElementById('aud-q').value.trim();
+    if (q) p.set('q', q);
+    return p;
+  }
+
+  async function loadAudit() {
+    const res = await fetch('/api/admin/audit-logs?' + getAuditParams().toString());
+    if (!res.ok) return pyToast('Failed to load audit logs', 'err');
+    const d = await res.json();
+    document.getElementById('kpi-fac-24h').textContent = d.faculty_logins_24h;
+    document.getElementById('kpi-stu-24h').textContent = d.student_logins_24h;
+    document.getElementById('kpi-fail-24h').textContent = d.failed_logins_24h;
+    document.getElementById('aud-count').textContent = `Showing ${d.logs.length} matching event(s).`;
+
+    // Keep action dropdown updated with any new event types
+    const evSel = document.getElementById('aud-event');
+    const curEv = evSel.value;
+    evSel.innerHTML = '<option value="ALL">All Actions</option>' + (d.event_types || []).map((e) => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+    evSel.value = (d.event_types || []).includes(curEv) ? curEv : 'ALL';
+
+    const tb = document.getElementById('aud-tbody');
+    if (!d.logs.length) {
+      tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:26px;">No audit log events match the selected filters.</td></tr>';
+      return;
+    }
+    tb.innerHTML = d.logs.map((l) => `
+      <tr>
+        <td style="font-size:12px;white-space:nowrap;color:var(--muted);">${esc(fmtDt(l.created_at))}</td>
+        <td class="mono"><strong>${esc(l.actor_label)}</strong></td>
+        <td><span class="badge ${roleBadge(l.role)}">${esc(l.role)}</span>${l.department ? ` <span style="font-size:11px;color:var(--muted);">${esc(l.department)}</span>` : ''}</td>
+        <td class="mono" style="font-size:12px;">${esc(l.event_type)}</td>
+        <td><span class="badge ${statBadge(l.status)}">${esc(l.status)}</span></td>
+        <td style="font-size:12.5px;max-width:290px;">${esc(l.details)}</td>
+        <td class="mono" style="font-size:12px;">${esc(l.ip_address || '—')}</td>
+        <td style="font-size:12px;color:var(--muted);">${esc(l.user_agent || '—')}</td>
+      </tr>
+    `).join('');
+  }
+
+  ['aud-role','aud-event','aud-status','aud-sort'].forEach((id) => document.getElementById(id).addEventListener('change', loadAudit));
+  let qTimer = null;
+  document.getElementById('aud-q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadAudit, 250); });
+  document.getElementById('btn-audit-refresh').addEventListener('click', loadAudit);
+  document.getElementById('btn-audit-csv').addEventListener('click', () => {
+    window.location.href = '/api/admin/audit-logs/export-csv?' + getAuditParams().toString();
+    setTimeout(loadAudit, 800);
+  });
+
+  window.decideFac = async (uid, action) => {
+    const res = await fetch(`/api/admin/approvals/faculty/${uid}/${action}`, { method: 'POST' });
+    if (!res.ok) return pyToast('Failed to update faculty account', 'err');
+    pyToast(action === 'approve' ? 'Faculty account approved!' : 'Faculty account rejected');
+    setTimeout(() => location.reload(), 400);
+  };
+  window.decideStu = async (uid, action) => {
+    const res = await fetch(`/api/faculty/student-approvals/${uid}/${action}`, { method: 'POST' });
+    if (!res.ok) return pyToast('Failed to update student account', 'err');
+    pyToast(action === 'approve' ? 'Student account approved!' : 'Student account rejected');
+    setTimeout(() => location.reload(), 400);
+  };
+  window.setUserStatus = async (uid, status) => {
+    const res = await fetch(`/api/admin/users/${uid}/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
+    });
+    if (!res.ok) return pyToast('Failed to update status', 'err');
+    pyToast(`Status set to ${status}`);
+    setTimeout(() => location.reload(), 400);
+  };
+
+  const rf = document.getElementById('usr-role-filter'), sf = document.getElementById('usr-stat-filter');
+  const filterUsers = () => document.querySelectorAll('#usr-tbody tr').forEach((tr) => {
+    tr.style.display = ((!rf.value || tr.dataset.role === rf.value) && (!sf.value || tr.dataset.status === sf.value)) ? '' : 'none';
+  });
+  rf.addEventListener('change', filterUsers); sf.addEventListener('change', filterUsers);
+</script>
+{% endblock %}

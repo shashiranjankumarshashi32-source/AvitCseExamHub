@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Problems — CampusRank{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Problems ({{ summary.total }} Challenges)</h1>
+      <p>Build your streak across <strong>{{ summary.dsa_count }} DSA (Python / Java)</strong> and <strong>{{ summary.sql_count }} SQL</strong> challenges — unlimited reattempts, stopwatch &amp; leaderboards.</p>
+    </div>
+  </div>
+
+  <!-- PRACTICE PROGRESS & STREAK HUB -->
+  <div class="card" style="margin-bottom:18px;">
+    <div class="grid-2" style="align-items:center;gap:24px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;">Overall Mastery</span>
+          <strong class="mono" style="font-size:16px;color:var(--primary);">{{ summary.solved }} / {{ summary.total }} ({{ summary.pct }}%)</strong>
+        </div>
+        <div style="height:10px;background:var(--surface-2);border-radius:99px;overflow:hidden;">
+          <div style="height:100%;width:{{ summary.pct }}%;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width 0.3s;"></div>
+        </div>
+        <div style="display:flex;gap:14px;margin-top:12px;font-size:13px;">
+          <span>🔥 <strong>{{ summary.streak }}</strong> day streak</span>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Easy</span><strong class="mono">{{ summary.easy_solved }}/{{ summary.easy_total }}</strong></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.easy_solved / summary.easy_total) * 100) if summary.easy_total else 0 }}%;background:#10b981;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Medium</span><strong class="mono">{{ summary.med_solved }}/{{ summary.med_total }}</strong></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.med_solved / summary.med_total) * 100) if summary.med_total else 0 }}%;background:#f59e0b;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Hard</span><strong class="mono">{{ summary.hard_solved }}/{{ summary.hard_total }}</strong></div>
+          <div style="height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:2px;"><div style="height:100%;width:{{ ((summary.hard_solved / summary.hard_total) * 100) if summary.hard_total else 0 }}%;background:#ef4444;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+      <button class="btn btn-outline btn-sm topic-chip active" data-topic="">All Topics</button>
+      {% for tp in summary.topics %}
+      <button class="btn btn-outline btn-sm topic-chip" data-topic="{{ tp.topic }}">{{ tp.topic }} <span class="mono" style="opacity:0.65;">{{ tp.solved }}/{{ tp.total }}</span></button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
+    <input class="input" id="f-search" placeholder="Search challenge or topic…" style="flex:1;min-width:200px;" />
+    <select class="select" id="f-type" style="width:140px;">
+      <option value="">All Tracks ({{ summary.total }})</option>
+      <option value="DSA">DSA ({{ summary.dsa_count }})</option>
+      <option value="SQL">SQL ({{ summary.sql_count }})</option>
+    </select>
+    <select class="select" id="f-diff" style="width:130px;">
+      <option value="">All Levels</option>
+      <option>Easy</option>
+      <option>Medium</option>
+      <option>Hard</option>
+    </select>
+    <select class="select" id="f-status" style="width:130px;">
+      <option value="">All Status</option>
+      <option value="todo">Unsolved</option>
+      <option value="solved">Solved</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Status</th><th>Track</th><th>Problem</th><th>Topic</th><th>Difficulty</th><th>Your Rank</th><th>Leaderboard</th><th style="text-align:right;">Action</th></tr></thead>
+      <tbody id="prac-rows">
+        {% for p in problems %}
+        <tr data-type="{{ p.problem_type }}" data-diff="{{ p.difficulty }}" data-topic="{{ p.topic }}" data-status="{{ 'solved' if p.solved else 'todo' }}" data-search="{{ (p.title ~ ' ' ~ p.topic) | lower }}">
+          <td>{% if p.solved %}<span class="badge b-green">✓ Solved</span>{% elif p.tries > 0 %}<span class="badge b-amber">Attempted</span>{% else %}<span class="badge b-gray">Todo</span>{% endif %}</td>
+          <td><span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ 'SQL' if p.problem_type=='SQL' else 'PY / JAVA' }}</span></td>
+          <td><strong>{{ p.title }}</strong>{% if p.tries > 0 %}<div style="font-size:11px;color:var(--muted);">{{ p.tries }} submission{{ '' if p.tries==1 else 's' }}</div>{% endif %}</td>
+          <td style="color:var(--muted);">{{ p.topic }}</td>
+          <td><span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span></td>
+          <td class="mono">
+            {% if p.my_rank %}
+              <span class="badge b-indigo">#{{ p.my_rank }}</span>
+              {% if p.my_time_sec %}<span style="font-size:11.5px;color:var(--muted);"> · {{ p.my_time_sec | fmt_dur }}</span>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openLbModal('{{ p.id }}', {{ p.title | tojson }})">🏆 Top 10</button>
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('views.practice_ide', problem_id=p.id) }}">{{ '↺ Reattempt' if p.solved else 'Solve →' }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+<div id="lb-modal-root"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const fs = document.getElementById('f-search');
+  const ft = document.getElementById('f-type');
+  const fd = document.getElementById('f-diff');
+  const fst = document.getElementById('f-status');
+  let activeTopic = '';
+
+  const apply = () => {
+    const q = fs.value.trim().toLowerCase();
+    document.querySelectorAll('#prac-rows tr').forEach((tr) => {
+      const okType = !ft.value || tr.dataset.type === ft.value;
+      const okDiff = !fd.value || tr.dataset.diff === fd.value;
+      const okStatus = !fst.value || tr.dataset.status === fst.value;
+      const okTopic = !activeTopic || tr.dataset.topic === activeTopic;
+      const okQ = !q || tr.dataset.search.includes(q);
+      tr.style.display = (okType && okDiff && okStatus && okTopic && okQ) ? '' : 'none';
+    });
+  };
+  [fs, ft, fd, fst].forEach((el) => el.addEventListener('input', apply));
+  document.querySelectorAll('.topic-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.topic-chip').forEach((b) => { b.classList.remove('btn-primary'); b.classList.add('btn-outline'); });
+      btn.classList.remove('btn-outline'); btn.classList.add('btn-primary');
+      activeTopic = btn.dataset.topic;
+      apply();
+    });
+  });
+
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fmtSec = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
+  window.openLbModal = async (pid, title) => {
+    const root = document.getElementById('lb-modal-root');
+    root.innerHTML = `<div class="modal-bg" onclick="if(event.target===this)this.remove()"><div class="modal-box" style="max-width:620px;"><h3 style="margin-top:0;">🏆 Top 10 Leaderboard — ${esc(title)}</h3><div id="lb-modal-body" style="color:var(--muted);">Loading fastest solvers…</div><div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-outline btn-sm" onclick="document.getElementById('lb-modal-root').innerHTML=''">Close</button></div></div></div>`;
+    const res = await fetch(`/api/practice/${pid}/leaderboard`);
+    const d = await res.json();
+    const rows = d.leaderboard || [];
+    const my = d.my_rank;
+    const myBanner = my
+      ? `<div style="padding:8px 12px;border-radius:8px;background:var(--primary-soft);margin-bottom:12px;font-size:13px;">Your Rank: <strong>#${my.rank}</strong> of ${d.total_solvers} solver(s) · Solve Time: <strong class="mono">${my.time_taken_sec ? fmtSec(my.time_taken_sec) : '—'}</strong></div>`
+      : `<div style="padding:8px 12px;border-radius:8px;background:var(--surface-2);margin-bottom:12px;font-size:12.5px;color:var(--muted);">Solve this problem to appear on the leaderboard (ranked by fastest solve time).</div>`;
+    const fmtSubDt = (iso) => { try { return new Date(iso).toLocaleString(undefined, { month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' }); } catch { return '—'; } };
+    const tbl = rows.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Rank</th><th>Solver ID</th><th>Dept</th><th>Lang</th><th>Solve Time</th><th>Submitted At</th></tr></thead><tbody>${rows.map((r) => `<tr style="${r.is_me ? 'background:var(--primary-soft);font-weight:700;' : ''}"><td class="mono"><strong>${r.rank===1?'🥇 1':(r.rank===2?'🥈 2':(r.rank===3?'🥉 3':'#'+r.rank))}</strong></td><td class="mono">${esc(r.display_id)}</td><td>${esc(r.department)}</td><td>${esc(r.language.toUpperCase())}</td><td class="mono"><strong>${r.time_taken_sec ? fmtSec(r.time_taken_sec) : '—'}</strong></td><td style="font-size:12px;color:var(--muted);">${esc(fmtSubDt(r.created_at))}</td></tr>`).join('')}</tbody></table></div>`
+      : `<div style="text-align:center;padding:24px;color:var(--muted);">No accepted solutions yet — be the first!</div>`;
+    document.getElementById('lb-modal-body').innerHTML = myBanner + tbl;
+  };
+</script>
+{% endblock %}

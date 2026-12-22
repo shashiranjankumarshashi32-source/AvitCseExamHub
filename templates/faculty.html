@@ -1,0 +1,551 @@
+{% extends "base.html" %}
+{% block title %}Faculty Console — CampusRank{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Faculty &amp; Admin Console</h1>
+      <p>Schedule targeted Python/Java/SQL exams, manage hidden test cases, review retests, and approve staff accounts.</p>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Active Now</span><strong style="color:var(--primary);">{{ stats.active_attempts }}</strong></div>
+    <div class="kpi"><span>Exams</span><strong>{{ stats.total_exams }}</strong></div>
+    <div class="kpi"><span>Question Bank</span><strong>{{ stats.total_problems }}</strong></div>
+    <div class="kpi"><span>Pending Retests</span><strong style="color:{{ 'var(--warn)' if stats.pending_retests else 'var(--accent)' }};">{{ stats.pending_retests }}</strong></div>
+    <div class="kpi"><span>Student Approvals</span><strong style="color:{{ 'var(--danger)' if stats.pending_students else 'var(--accent)' }};">{{ stats.pending_students }}</strong></div>
+  </div>
+
+  <div class="subtabs">
+    <button class="subtab active" data-ft="builder">⚡ Quick Test Builder</button>
+    <button class="subtab" data-ft="exams">📅 Scheduled Exams ({{ exams | length }})</button>
+    <button class="subtab" data-ft="retests">🔄 Retest Requests ({{ stats.pending_retests }})</button>
+    <button class="subtab" data-ft="problems">📚 Question Bank ({{ problems | length }})</button>
+    <button class="subtab" data-ft="upload">📄 Upload Paper</button>
+    <button class="subtab" data-ft="users">🎓 Students &amp; Approvals {% if stats.pending_students %}({{ stats.pending_students }}){% endif %}</button>
+  </div>
+
+  <!-- QUICK TEST BUILDER -->
+  <section id="ft-builder">
+    <div class="grid-2" style="grid-template-columns:1.35fr 0.65fr;align-items:start;">
+      <div class="card">
+        <h3 style="margin:0 0 10px;">Select Questions (Python / Java / SQL)</h3>
+        <div style="max-height:480px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+          {% for p in problems %}
+          <label class="check-row" style="justify-content:space-between;">
+            <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="checkbox" class="qb-chk" value="{{ p.id }}" {% if loop.index <= 3 %}checked{% endif %} />
+              <strong>{{ p.title }}</strong>
+              <span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ p.problem_type }}</span>
+              <span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span>
+            </span>
+            <span class="mono" style="font-size:11.5px;color:var(--muted);">{{ p.points }}pts · {{ p.sample_count }}s/{{ p.hidden_count }}h</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <form class="card" id="qb-form">
+        <h3 style="margin:0 0 12px;">Schedule, Target &amp; Publish</h3>
+        <div class="field"><label>Exam Title (optional)</label><input class="input" name="title" placeholder="Auto-named if empty" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Target Department</label><select class="select" name="target_dept">
+            <option value="ALL">All Departments</option>
+            <option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>EEE</option><option>ME</option><option>CE</option>
+          </select></div>
+          <div class="field"><label>Target Semester</label><select class="select" name="target_semester">
+            <option value="ALL">All Semesters</option>
+            {% for s in range(1,9) %}<option value="{{ s }}">Sem {{ s }}</option>{% endfor %}
+          </select></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Duration (min)</label><input class="input" type="number" name="duration_minutes" value="45" /></div>
+          <div class="field"><label>Lock on Viol #</label><input class="input" type="number" name="max_violations" value="3" min="2" max="10" /></div>
+        </div>
+        <div class="field"><label>Schedule Start (optional)</label><input class="input" type="datetime-local" name="start_at" /></div>
+        <div class="field"><label>Schedule End (optional)</label><input class="input" type="datetime-local" name="end_at" /></div>
+        <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
+          <label class="check-row"><input type="checkbox" name="require_camera" checked /> 🎥 Require Camera</label>
+          <label class="check-row"><input type="checkbox" name="require_mic" checked /> 🎤 Require Microphone</label>
+          <label class="check-row"><input type="checkbox" name="show_leaderboard" /> 🏆 Show Leaderboard</label>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">⚡ Publish Scheduled Exam</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- SCHEDULED EXAMS LIST (WITH RESULTS, LEADERBOARD, VIOLATIONS & ANALYSIS) -->
+  <section id="ft-exams" style="display:none;">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Title</th><th>Target</th><th>Schedule</th><th>Policy</th><th>Attempts</th><th>Avg Score</th><th>Violations</th><th style="text-align:right;">Results &amp; Actions</th></tr></thead>
+      <tbody>
+        {% for e in exams %}
+        <tr>
+          <td><strong>{{ e.title }}</strong><div style="font-size:11.5px;color:var(--muted);">{{ e.duration_minutes }}m · {{ e.problem_count }} Qs · {{ e.allowed_languages | map('upper') | join(', ') }}</div></td>
+          <td><span class="badge b-gray">{{ e.target_dept or 'ALL' }}{% if e.target_semester and e.target_semester != 'ALL' %} · S{{ e.target_semester }}{% endif %}</span></td>
+          <td><span class="badge {{ 'b-green' if e.schedule_state=='LIVE' else ('b-indigo' if e.schedule_state=='UPCOMING' else 'b-gray') }}">{{ e.schedule_state }}</span></td>
+          <td><span class="badge b-amber">{{ e.max_violations - 1 }} Warn → #{{ e.max_violations }}</span></td>
+          <td class="mono">{{ e.attempt_count }}</td>
+          <td class="mono">{{ e.avg_score }} / {{ e.max_score_val }}</td>
+          <td><span class="badge {{ 'b-red' if e.violations_sum else 'b-green' }}">{{ e.violations_sum }} viol(s)</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('views.faculty_exam_results', exam_id=e.id) }}">📊 Results &amp; Analysis</a>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('views.faculty_monitor', exam_id=e.id) }}">👁 Monitor</a>
+            <a class="btn btn-outline btn-sm" href="/api/faculty/exams/{{ e.id }}/export-csv">CSV</a>
+            <button class="btn btn-outline btn-sm" onclick="delExam('{{ e.id }}')">Del</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- RETESTS -->
+  <section id="ft-retests" style="display:none;">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Candidate ID</th><th>Exam</th><th>Previous</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead>
+      <tbody>
+        {% for r in retests %}
+        <tr>
+          <td class="mono"><strong>{{ r.display_id }}</strong><div style="font-size:11px;color:var(--muted);">{{ r.department }}</div></td>
+          <td>{{ r.exam_title }}</td>
+          <td class="mono">{{ r.previous_score }}/{{ r.max_score }} · {{ r.previous_violations }}v</td>
+          <td style="max-width:260px;">{{ r.reason }}</td>
+          <td><span class="badge {{ 'b-amber' if r.status=='PENDING' else ('b-green' if r.status=='APPROVED' else 'b-red') }}">{{ r.status }}</span></td>
+          <td>{% if r.status == 'PENDING' %}
+            <button class="btn btn-success btn-sm" onclick="decideRetest('{{ r.id }}','approve')">Approve</button>
+            <button class="btn btn-danger btn-sm" onclick="decideRetest('{{ r.id }}','reject')">Reject</button>
+          {% else %}—{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">No retest requests yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- QUESTION BANK MANAGER (MULTI TEST CASE CRUD + AUTO-STARTER) -->
+  <section id="ft-problems" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <select class="select" id="pb-type" style="width:130px;"><option value="">All Tracks</option><option value="DSA">DSA</option><option value="SQL">SQL</option></select>
+        <select class="select" id="pb-diff" style="width:130px;"><option value="">All Levels</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openProbEditor(null)">+ New Question (Auto-Starter)</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Track</th><th>Title</th><th>Topic</th><th>Difficulty</th><th>Points</th><th>Test Cases</th></tr></thead>
+      <tbody id="pb-tbody">
+        {% for p in problems %}
+        <tr data-type="{{ p.problem_type }}" data-diff="{{ p.difficulty }}">
+          <td><span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ p.problem_type }}</span></td>
+          <td><strong>{{ p.title }}</strong></td>
+          <td style="color:var(--muted);">{{ p.topic }}</td>
+          <td><span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span></td>
+          <td class="mono">{{ p.points }} pts</td>
+          <td class="mono">{{ p.sample_count }} sample · {{ p.hidden_count }} hidden</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- UPLOAD QUESTION PAPER -> PROBLEMS -->
+  <section id="ft-upload" style="display:none;">
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0 0 4px;">📄 Upload Question Paper → Convert to Problems</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">
+            Upload a <strong>Word (.docx)</strong>, <strong>PDF</strong> (selectable text), <strong>.txt / .md</strong>, <strong>.csv</strong>, or <strong>.json</strong> question paper — or paste raw text below.
+            Questions are automatically extracted with starter code and published directly into <strong>Problems</strong>.
+          </p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="/api/faculty/paper/template">⬇ Sample Template (.txt)</a>
+      </div>
+
+      <form id="paper-parse-form">
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            <label style="display:block;border:2px dashed var(--border);border-radius:12px;padding:28px 18px;text-align:center;background:var(--bg);cursor:pointer;" id="paper-drop-zone">
+              <input type="file" id="paper-file-input" name="file" accept=".docx,.txt,.md,.csv,.json,.pdf" style="display:none;" />
+              <div style="font-size:28px;margin-bottom:6px;">📤</div>
+              <strong id="paper-file-label">Click to choose Question Paper file</strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;">Supports .docx, .pdf, .txt, .md, .csv, .json</div>
+            </label>
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Or Paste Question Paper Text Directly</label>
+            <textarea class="textarea mono" id="paper-paste-text" style="min-height:132px;font-size:12px;" placeholder="Q1. Reverse a String [Easy] (20 marks)&#10;Given a string S, print its reverse.&#10;Sample Input:&#10;hello&#10;Sample Output:&#10;olleh"></textarea>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearPaperUpload()">Clear</button>
+          <button type="submit" class="btn btn-primary" id="btn-parse-paper">✨ Extract &amp; Convert Questions</button>
+        </div>
+      </form>
+      <div id="paper-warnings" style="margin-top:10px;"></div>
+    </div>
+
+    <div id="paper-preview-wrap" style="display:none;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0;" id="paper-preview-title">Extracted Questions</h3>
+            <div style="font-size:12.5px;color:var(--muted);">Review or adjust each converted question, then publish directly to Problems.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-outline btn-sm" href="{{ url_for('views.practice_list') }}" target="_blank">Open Problems ↗</a>
+            <button type="button" class="btn btn-success" id="btn-import-paper">✓ Publish Selected to Problems</button>
+          </div>
+        </div>
+        <div id="paper-preview-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STUDENT APPROVALS & DIRECTORY (FACULTY APPROVES STUDENTS) -->
+  <section id="ft-users" style="display:none;">
+    {% if pending_students %}
+    <div class="card" style="border-color:rgba(217,119,6,0.45);background:var(--warn-soft);margin-bottom:14px;">
+      <h3 style="margin:0 0 8px;">🎓 Pending Student Approvals ({{ pending_students | length }})</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Student ID</th><th>Department</th><th>Semester</th><th>Requested</th><th style="text-align:right;">Decision</th></tr></thead>
+        <tbody>
+          {% for s in pending_students %}
+          <tr>
+            <td class="mono"><strong>{{ s.display_id }}</strong></td>
+            <td>{{ s.department }}</td>
+            <td>Sem {{ s.semester }}</td>
+            <td style="font-size:12px;">{{ s.created_at | fmt_dt }}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button class="btn btn-success btn-sm" onclick="decideStu('{{ s.id }}','approve')">Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="decideStu('{{ s.id }}','reject')">Reject</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    {% endif %}
+
+    <div class="card" style="background:var(--primary-soft);border-color:rgba(79,70,229,0.28);margin-bottom:14px;">
+      <strong>🔒 Privacy Protection Active</strong>
+      <div style="font-size:12.5px;color:var(--muted);">Faculty approves pending students below. Faculty accounts are approved separately by the Master Administrator, and audit logs are visible only inside the Admin Portal.</div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Candidate ID</th><th>Status</th><th>Department</th><th>Semester</th><th>Joined</th><th style="text-align:right;">Action</th></tr></thead>
+      <tbody>
+        {% for u in students %}
+        <tr>
+          <td class="mono"><strong>{{ u.display_id }}</strong></td>
+          <td><span class="badge {{ 'b-green' if u.account_status=='ACTIVE' else ('b-amber' if u.account_status=='PENDING' else 'b-red') }}">{{ u.account_status }}</span></td>
+          <td>{{ u.department }}</td><td>{{ u.semester }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ u.created_at | fmt_dt }}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            {% if u.account_status == 'PENDING' %}
+              <button class="btn btn-success btn-sm" onclick="decideStu('{{ u.id }}','approve')">Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="decideStu('{{ u.id }}','reject')">Reject</button>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">No students registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</main>
+<div id="prob-modal-root"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  document.querySelectorAll('[data-ft]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-ft]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['builder','exams','retests','problems','upload','users'].forEach((k) => {
+        document.getElementById('ft-' + k).style.display = k === btn.dataset.ft ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Question Bank filter
+  const pbt = document.getElementById('pb-type'), pbd = document.getElementById('pb-diff');
+  const applyPbFilter = () => document.querySelectorAll('#pb-tbody tr').forEach((tr) => {
+    tr.style.display = ((!pbt.value || tr.dataset.type === pbt.value) && (!pbd.value || tr.dataset.diff === pbd.value)) ? '' : 'none';
+  });
+  pbt.addEventListener('change', applyPbFilter); pbd.addEventListener('change', applyPbFilter);
+
+  // Quick Test Builder
+  document.getElementById('qb-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const pids = Array.from(document.querySelectorAll('.qb-chk:checked')).map((c) => c.value);
+    const res = await fetch('/api/faculty/exams/quick-build', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        problem_ids: pids, title: f.title.value, duration_minutes: Number(f.duration_minutes.value),
+        max_violations: Number(f.max_violations.value) || 3,
+        target_dept: f.target_dept.value, target_semester: f.target_semester.value,
+        start_at: f.start_at.value || null, end_at: f.end_at.value || null,
+        require_camera: f.require_camera.checked, require_mic: f.require_mic.checked, show_leaderboard: f.show_leaderboard.checked,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) return pyToast(d.error || 'Error', 'err');
+    pyToast(`Published: ${d.title}`); setTimeout(() => location.reload(), 600);
+  });
+
+  // Multi-test-case Question Editor Modal
+  let modalTests = [];
+  window.openProbEditor = async (probId) => {
+    let prob = null;
+    if (probId) {
+      const res = await fetch(`/api/faculty/problems/${probId}`);
+      if (!res.ok) return pyToast('Failed to load problem', 'err');
+      prob = (await res.json()).problem;
+      modalTests = (prob.test_cases || []).map((t) => ({ ...t }));
+    } else {
+      modalTests = [
+        { input: '', expected_output: '', is_sample: 1, weight: 1, explanation: '' },
+        { input: '', expected_output: '', is_sample: 0, weight: 2, explanation: '' },
+      ];
+    }
+
+    const root = document.getElementById('prob-modal-root');
+    root.innerHTML = `
+      <div class="modal-bg" onclick="if(event.target===this)this.remove()">
+        <div class="modal-box" style="max-width:860px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 style="margin:0;">${prob ? 'Edit Question' : 'New Question'} (Auto-Starter Enabled ✨)</h2>
+            <button class="btn btn-outline btn-sm" onclick="document.getElementById('prob-modal-root').innerHTML=''">✕</button>
+          </div>
+          <form id="prob-modal-form">
+            <div class="grid-3">
+              <div class="field"><label>Title *</label><input class="input" name="title" value="${esc(prob?.title || '')}" required /></div>
+              <div class="field"><label>Track</label><select class="select" name="problem_type" id="pm-type">
+                <option value="DSA" ${(!prob || prob.problem_type!=='SQL')?'selected':''}>DSA (Python / Java)</option>
+                <option value="SQL" ${prob?.problem_type==='SQL'?'selected':''}>SQL</option>
+              </select></div>
+              <div class="field"><label>Difficulty</label><select class="select" name="difficulty">
+                <option ${prob?.difficulty==='Easy'?'selected':''}>Easy</option>
+                <option ${(!prob || prob.difficulty==='Medium')?'selected':''}>Medium</option>
+                <option ${prob?.difficulty==='Hard'?'selected':''}>Hard</option>
+              </select></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>Topic</label><input class="input" name="topic" value="${esc(prob?.topic || 'Arrays')}" /></div>
+              <div class="field"><label>Points</label><input class="input" type="number" name="points" value="${prob?.points || 20}" min="1" /></div>
+            </div>
+            <div class="field"><label>Problem Description</label><textarea class="textarea" name="description" required>${esc(prob?.description || '')}</textarea></div>
+            <div class="grid-2">
+              <div class="field"><label>Input Format</label><input class="input" name="input_format" value="${esc(prob?.input_format || '')}" /></div>
+              <div class="field"><label>Output Format</label><input class="input" name="output_format" value="${esc(prob?.output_format || '')}" /></div>
+            </div>
+            <div class="field" id="pm-sql-wrap" style="display:${prob?.problem_type==='SQL'?'block':'none'};">
+              <label>SQL Schema &amp; Sample Rows (CREATE TABLE + INSERT)</label>
+              <textarea class="textarea mono" name="sql_schema">${esc(prob?.sql_schema || '')}</textarea>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
+              <strong>Test Cases (Sample &amp; Hidden Evaluation)</strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="addModalTc()">+ Add Test Case</button>
+            </div>
+            <div id="pm-tests"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('prob-modal-root').innerHTML=''">Cancel</button>
+              <button type="submit" class="btn btn-primary">${prob ? 'Save Changes' : 'Create Question'}</button>
+            </div>
+          </form>
+        </div>
+      </div>`;
+
+    document.getElementById('pm-type').addEventListener('change', (e) => {
+      document.getElementById('pm-sql-wrap').style.display = e.target.value === 'SQL' ? 'block' : 'none';
+    });
+    drawModalTests();
+
+    document.getElementById('prob-modal-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const body = {
+        title: f.title.value, problem_type: f.problem_type.value, difficulty: f.difficulty.value,
+        topic: f.topic.value, points: Number(f.points.value), description: f.description.value,
+        input_format: f.input_format.value, output_format: f.output_format.value,
+        sql_schema: f.sql_schema.value, test_cases: modalTests,
+      };
+      const url = prob ? `/api/faculty/problems/${prob.id}` : '/api/faculty/problems';
+      const method = prob ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const d = await res.json();
+      if (!res.ok) return pyToast(d.error || 'Save failed', 'err');
+      pyToast(prob ? 'Question updated!' : 'Question created!');
+      setTimeout(() => location.reload(), 500);
+    });
+  };
+
+  window.addModalTc = () => {
+    modalTests.push({ input: '', expected_output: '', is_sample: 0, weight: 1, explanation: '' });
+    drawModalTests();
+  };
+
+  window.drawModalTests = () => {
+    const box = document.getElementById('pm-tests');
+    if (!box) return;
+    box.innerHTML = modalTests.map((t, i) => `
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--bg);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+          <strong>Case #${i + 1}</strong>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+            <label><input type="checkbox" ${t.is_sample ? 'checked' : ''} onchange="modalTests[${i}].is_sample=this.checked?1:0" /> Visible Sample</label>
+            <label>Weight: <input type="number" min="1" max="10" class="input" style="width:56px;padding:2px 6px;display:inline;" value="${t.weight || 1}" oninput="modalTests[${i}].weight=Number(this.value)||1" /></label>
+            <button type="button" class="btn btn-outline btn-sm" onclick="modalTests.splice(${i},1);drawModalTests()">Remove</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <textarea class="textarea mono" style="min-height:54px;font-size:12px;" placeholder="Stdin (or SQL seed override)" oninput="modalTests[${i}].input=this.value">${esc(t.input)}</textarea>
+          <textarea class="textarea mono" style="min-height:54px;font-size:12px;" placeholder="Expected Output *" oninput="modalTests[${i}].expected_output=this.value">${esc(t.expected_output)}</textarea>
+        </div>
+      </div>`).join('');
+  };
+
+  window.delProb = async (id) => {
+    if (!confirm('Delete this question?')) return;
+    await fetch(`/api/faculty/problems/${id}`, { method: 'DELETE' }); location.reload();
+  };
+  window.delExam = async (id) => {
+    if (!confirm('Delete this exam?')) return;
+    await fetch(`/api/faculty/exams/${id}`, { method: 'DELETE' }); location.reload();
+  };
+  window.decideRetest = async (id, action) => {
+    const note = prompt(`Optional note for ${action}:`) || '';
+    await fetch(`/api/faculty/retests/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ faculty_note: note }) });
+    location.reload();
+  };
+  window.decideStu = async (id, action) => {
+    if (!confirm(`${action.toUpperCase()} this student registration?`)) return;
+    const res = await fetch(`/api/faculty/student-approvals/${id}/${action}`, { method: 'POST' });
+    if (!res.ok) return pyToast('Failed to update student account', 'err');
+    pyToast(`Student account ${action}d.`); setTimeout(() => location.reload(), 500);
+  };
+
+  // ==================== QUESTION PAPER UPLOAD -> PROBLEMS ====================
+  let parsedQuestions = [];
+  const fileInput = document.getElementById('paper-file-input');
+  const fileLabel = document.getElementById('paper-file-label');
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) {
+      fileLabel.textContent = `Selected: ${fileInput.files[0].name}`;
+    } else {
+      fileLabel.textContent = 'Click to choose Question Paper file';
+    }
+  });
+
+  window.clearPaperUpload = () => {
+    fileInput.value = '';
+    fileLabel.textContent = 'Click to choose Question Paper file';
+    document.getElementById('paper-paste-text').value = '';
+    document.getElementById('paper-warnings').innerHTML = '';
+    document.getElementById('paper-preview-wrap').style.display = 'none';
+    parsedQuestions = [];
+  };
+
+  function renderParsedPreview() {
+    const wrap = document.getElementById('paper-preview-wrap');
+    const list = document.getElementById('paper-preview-list');
+    if (!parsedQuestions.length) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block';
+    document.getElementById('paper-preview-title').textContent = `Converted ${parsedQuestions.length} Question(s) — Review & Publish`;
+    list.innerHTML = parsedQuestions.map((q, i) => {
+      const tc = (q.test_cases && q.test_cases[0]) || { input: '', expected_output: '', is_sample: true, weight: 1 };
+      if (!q.test_cases || !q.test_cases.length) q.test_cases = [tc];
+      return `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--bg);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              <input type="checkbox" checked class="pp-pick" data-idx="${i}" style="width:16px;height:16px;accent-color:var(--primary);" />
+              Question #${i + 1}
+            </label>
+            <button type="button" class="btn btn-outline btn-sm" onclick="parsedQuestions.splice(${i},1);renderParsedPreview()">Remove</button>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label>Title</label><input class="input" value="${esc(q.title)}" oninput="parsedQuestions[${i}].title=this.value" /></div>
+            <div class="field"><label>Track</label><select class="select" onchange="parsedQuestions[${i}].problem_type=this.value">
+              <option value="DSA" ${q.problem_type!=='SQL'?'selected':''}>DSA (Python / Java)</option>
+              <option value="SQL" ${q.problem_type==='SQL'?'selected':''}>SQL</option>
+            </select></div>
+            <div class="field"><label>Difficulty</label><select class="select" onchange="parsedQuestions[${i}].difficulty=this.value">
+              <option ${q.difficulty==='Easy'?'selected':''}>Easy</option>
+              <option ${q.difficulty==='Medium'?'selected':''}>Medium</option>
+              <option ${q.difficulty==='Hard'?'selected':''}>Hard</option>
+            </select></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Topic</label><input class="input" value="${esc(q.topic)}" oninput="parsedQuestions[${i}].topic=this.value" /></div>
+            <div class="field"><label>Points</label><input class="input" type="number" min="1" value="${q.points || 20}" oninput="parsedQuestions[${i}].points=Number(this.value)||20" /></div>
+          </div>
+          <div class="field"><label>Description</label><textarea class="textarea" style="min-height:68px;" oninput="parsedQuestions[${i}].description=this.value">${esc(q.description)}</textarea></div>
+          ${q.problem_type === 'SQL' || q.sql_schema ? `<div class="field"><label>SQL Schema (CREATE TABLE + INSERT)</label><textarea class="textarea mono" style="min-height:60px;font-size:12px;" oninput="parsedQuestions[${i}].sql_schema=this.value">${esc(q.sql_schema || '')}</textarea></div>` : ''}
+          <div class="grid-2">
+            <div class="field" style="margin:0;"><label>Sample Input (blank for SQL)</label><textarea class="textarea mono" style="min-height:50px;font-size:12px;" oninput="parsedQuestions[${i}].test_cases[0].input=this.value">${esc(tc.input || '')}</textarea></div>
+            <div class="field" style="margin:0;"><label>Expected Output</label><textarea class="textarea mono" style="min-height:50px;font-size:12px;" oninput="parsedQuestions[${i}].test_cases[0].expected_output=this.value">${esc(tc.expected_output || '')}</textarea></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  document.getElementById('paper-parse-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-parse-paper');
+    btn.disabled = true; btn.textContent = 'Extracting…';
+    const warnBox = document.getElementById('paper-warnings');
+    warnBox.innerHTML = '';
+    try {
+      let res;
+      if (fileInput.files && fileInput.files[0]) {
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        res = await fetch('/api/faculty/paper/parse', { method: 'POST', body: fd });
+      } else {
+        const text = document.getElementById('paper-paste-text').value;
+        res = await fetch('/api/faculty/paper/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        warnBox.innerHTML = `<div class="alert-err" style="display:block;">${esc(data.error || 'Parse failed')}</div>`;
+        return;
+      }
+      if (data.warnings && data.warnings.length) {
+        warnBox.innerHTML = data.warnings.map((w) => `<div style="padding:9px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;margin-bottom:6px;">⚠ ${esc(w)}</div>`).join('');
+      }
+      parsedQuestions = data.questions || [];
+      renderParsedPreview();
+      if (parsedQuestions.length) pyToast(`Extracted ${parsedQuestions.length} question(s)! Review and click Publish.`);
+    } finally {
+      btn.disabled = false; btn.textContent = '✨ Extract & Convert Questions';
+    }
+  });
+
+  document.getElementById('btn-import-paper').addEventListener('click', async () => {
+    const picked = Array.from(document.querySelectorAll('.pp-pick:checked')).map((c) => parsedQuestions[Number(c.dataset.idx)]).filter(Boolean);
+    if (!picked.length) return pyToast('Select at least 1 question to publish.', 'warn');
+    const btn = document.getElementById('btn-import-paper');
+    btn.disabled = true; btn.textContent = 'Publishing…';
+    try {
+      const res = await fetch('/api/faculty/paper/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questions: picked }),
+      });
+      const d = await res.json();
+      if (!res.ok) return pyToast(d.error || 'Import failed', 'err');
+      pyToast(`🎉 Added ${d.imported_count} question(s) to Problems!`);
+      setTimeout(() => location.reload(), 800);
+    } finally {
+      btn.disabled = false; btn.textContent = '✓ Publish Selected to Problems';
+    }
+  });
+</script>
+{% endblock %}

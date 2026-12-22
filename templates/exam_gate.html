@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Start Exam — {{ exam.title }}{% endblock %}
+{% block content %}
+<main class="container" style="max-width:820px;">
+  <a class="btn btn-outline btn-sm" href="{{ url_for('views.dashboard') }}" style="margin-bottom:14px;">← Back to Exams</a>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+      <h1 style="margin:0;font-size:24px;">{{ exam.title }}</h1>
+      {% if exam.proctoring_enabled %}
+        <span class="badge b-amber">⚠ {{ exam.max_violations - 1 }} Warnings → Lock #{{ exam.max_violations }}</span>
+      {% else %}
+        <span class="badge b-green">Open Mode</span>
+      {% endif %}
+    </div>
+    <p style="color:var(--muted);">{{ exam.description }}</p>
+    <div class="kpi-grid" style="margin:16px 0;">
+      <div class="kpi"><span>Duration</span><strong>{{ exam.duration_minutes }} min</strong></div>
+      <div class="kpi"><span>Problems</span><strong>{{ exam.problem_count }}</strong></div>
+      <div class="kpi"><span>Marks</span><strong>{{ exam.total_points }}</strong></div>
+      <div class="kpi"><span>Languages</span><strong class="mono" style="font-size:13px;padding-top:8px;">{{ exam.allowed_languages | map('upper') | join(' · ') }}</strong></div>
+    </div>
+
+    {% if exam.proctoring_enabled %}
+    <div style="background:var(--warn-soft);border:1px solid rgba(217,119,6,0.35);border-radius:10px;padding:14px 18px;margin-bottom:16px;">
+      <strong style="color:#92400e;">⚠ Fair 2-Warning Proctoring Policy</strong>
+      <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">
+        <li>Violations #1 and #2 (tab switch, Alt+Tab, fullscreen exit) show a warning.</li>
+        <li>Violation <strong>#{{ exam.max_violations }}</strong> automatically submits your saved code and locks the exam.</li>
+        {% if exam.require_camera or exam.require_mic %}<li>Camera &amp; Microphone must remain enabled during the entire test.</li>{% endif %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if exam.require_camera or exam.require_mic %}
+    <div class="grid-2" style="align-items:center;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg);margin-bottom:16px;">
+      <video id="gate-vid" autoplay playsinline muted style="width:100%;height:150px;background:#0f172a;border-radius:8px;object-fit:cover;transform:scaleX(-1);"></video>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong>🎥 Camera &amp; Mic Verification</strong>
+          <span class="badge b-amber" id="av-badge">Required</span>
+        </div>
+        {% if exam.require_mic %}
+        <div class="mic-track" style="height:8px;margin-bottom:10px;"><div class="mic-fill" id="gate-mic-fill"></div></div>
+        {% endif %}
+        <button class="btn btn-primary btn-sm" id="btn-enable-av">Enable Camera &amp; Microphone</button>
+        <div id="av-err" style="color:var(--danger);font-size:12px;margin-top:6px;"></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <label class="check-row" style="margin-bottom:16px;">
+      <input type="checkbox" id="chk-agree" />
+      <span>I agree to the exam rules and understand that the 3rd violation locks &amp; auto-submits my attempt.</span>
+    </label>
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <a class="btn btn-outline" href="{{ url_for('views.dashboard') }}">Cancel</a>
+      <button class="btn btn-primary" id="btn-start" disabled>🔒 Enter Fullscreen &amp; Start Exam</button>
+    </div>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  const needsAv = {{ 'true' if (exam.require_camera or exam.require_mic) else 'false' }};
+  let avOk = !needsAv, stream = null;
+  const agree = document.getElementById('chk-agree');
+  const startBtn = document.getElementById('btn-start');
+  const sync = () => { startBtn.disabled = !(agree.checked && avOk); };
+  agree.addEventListener('change', sync);
+
+  if (needsAv) {
+    document.getElementById('btn-enable-av').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: {{ 'true' if exam.require_camera else 'false' }}, audio: {{ 'true' if exam.require_mic else 'false' }} });
+        const vid = document.getElementById('gate-vid');
+        if (vid && stream.getVideoTracks().length) vid.srcObject = new MediaStream(stream.getVideoTracks());
+        if (stream.getAudioTracks().length && (window.AudioContext || window.webkitAudioContext)) {
+          const ac = new (window.AudioContext || window.webkitAudioContext)();
+          const an = ac.createAnalyser(); an.fftSize = 256;
+          ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(an);
+          const buf = new Uint8Array(an.frequencyBinCount);
+          const loop = () => {
+            if (!stream) return;
+            an.getByteTimeDomainData(buf);
+            let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+            const f = document.getElementById('gate-mic-fill');
+            if (f) f.style.width = `${Math.max(4, Math.min(100, Math.round(Math.sqrt(s / buf.length) * 400)))}%`;
+            requestAnimationFrame(loop);
+          }; loop();
+        }
+        avOk = true;
+        document.getElementById('av-badge').className = 'badge b-green';
+        document.getElementById('av-badge').textContent = '✓ Verified';
+        e.target.textContent = '✓ Ready';
+        sync();
+      } catch (err) {
+        document.getElementById('av-err').textContent = err.message;
+        e.target.disabled = false;
+      }
+    });
+  }
+
+  startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    if ({{ 'true' if exam.require_fullscreen else 'false' }} && document.documentElement.requestFullscreen) {
+      try { await document.documentElement.requestFullscreen(); } catch {}
+    }
+    const res = await fetch('/api/exams/{{ exam.id }}/start', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { pyToast(data.error || 'Could not start exam', 'err'); startBtn.disabled = false; return; }
+    window.location.href = `/attempt/${data.attempt_id}`;
+  });
+</script>
+{% endblock %}

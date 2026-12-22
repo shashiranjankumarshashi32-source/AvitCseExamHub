@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Scheduled Exams — CampusRank{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>Scheduled Coding Exams</h1>
+      <p>No access codes needed — exams open automatically on schedule. <strong>2 warnings</strong> allowed; locked on the 3rd violation.</p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('views.practice_list') }}">🔥 Start Practicing ({{ prac_stats.total }} Problems) →</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Practice Solved</span><strong style="color:var(--primary);">{{ prac_stats.solved }} / {{ prac_stats.total }}</strong></div>
+    <div class="kpi"><span>Practice Streak</span><strong style="color:var(--warn);">🔥 {{ prac_stats.streak }}d · {{ prac_stats.xp }} XP</strong></div>
+    <div class="kpi"><span>Live Exams</span><strong style="color:var(--accent);">{{ exams | selectattr('schedule_state','equalto','LIVE') | list | length }}</strong></div>
+    <div class="kpi"><span>Reg Number</span><strong class="mono" style="font-size:19px;padding-top:6px;">{{ current_user.roll_no or current_user.role }}</strong></div>
+  </div>
+
+  <div class="exam-grid">
+    {% for e in exams %}
+    <article class="exam-card {{ 'upcoming' if e.schedule_state == 'UPCOMING' else ('open' if not e.proctoring_enabled else '') }}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        {% if e.proctoring_enabled %}
+          <span class="badge b-amber">⚠ {{ e.max_violations - 1 }} Warn → Lock #{{ e.max_violations }}</span>
+        {% else %}
+          <span class="badge b-green">Open Practice</span>
+        {% endif %}
+        {% if e.schedule_state == 'UPCOMING' %}
+          <span class="badge b-indigo" data-starts-at="{{ e.start_at }}">Scheduled</span>
+        {% elif e.schedule_state == 'ENDED' %}
+          <span class="badge b-gray">Ended</span>
+        {% else %}
+          <span class="badge b-green">● LIVE</span>
+        {% endif %}
+      </div>
+      <div>
+        <h3>{{ e.title }}</h3>
+        <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">{{ e.description }}</p>
+      </div>
+      <div class="exam-meta">
+        <span>⏱ <strong>{{ e.duration_minutes }}</strong> min</span>
+        <span>📝 <strong>{{ e.problem_count }}</strong> Qs</span>
+        <span>🏆 <strong>{{ e.total_points }}</strong> pts</span>
+        <span class="mono">{{ e.allowed_languages | map('upper') | join(' · ') }}</span>
+        {% if e.target_dept and e.target_dept != 'ALL' %}<span>🎓 {{ e.target_dept }}{% if e.target_semester and e.target_semester != 'ALL' %} Sem {{ e.target_semester }}{% endif %}</span>{% endif %}
+        {% if e.start_at %}<span>📅 {{ e.start_at | fmt_dt }}</span>{% endif %}
+      </div>
+      <div class="exam-foot">
+        <span style="font-size:12px;color:var(--muted);">
+          {% if e.retest_request and e.retest_request.status == 'APPROVED' and not e.attempt %}
+            <span class="badge b-green">✓ Retest Approved</span>
+          {% elif e.require_camera or e.require_mic %}
+            🎥 Cam &amp; Mic Required
+          {% else %}
+            Standard Mode
+          {% endif %}
+        </span>
+        {% if e.attempt %}
+          {% if e.attempt.status == 'IN_PROGRESS' %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('views.attempt_view', attempt_id=e.attempt.id) }}">Resume →</a>
+          {% else %}
+            <a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=e.attempt.id) }}">Result ({{ e.attempt.total_score }}/{{ e.attempt.max_score }})</a>
+          {% endif %}
+        {% elif e.schedule_state == 'UPCOMING' %}
+          <button class="btn btn-outline btn-sm" disabled>Not Started</button>
+        {% elif e.schedule_state == 'LIVE' %}
+          <a class="btn btn-primary btn-sm" href="{{ url_for('views.exam_gate', exam_id=e.id) }}">{{ 'Start Retest →' if e.retest_request and e.retest_request.status == 'APPROVED' else 'Start Exam →' }}</a>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  const serverOffset = new Date("{{ server_time }}").getTime() - Date.now();
+  function fmt(sec) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(h)}:${p(m)}:${p(s)}`;
+  }
+  function tick() {
+    const now = Date.now() + serverOffset;
+    document.querySelectorAll('[data-starts-at]').forEach((el) => {
+      const rem = Math.max(0, Math.floor((new Date(el.dataset.startsAt).getTime() - now) / 1000));
+      el.textContent = rem > 0 ? `Starts in ${fmt(rem)}` : 'LIVE — Refreshing…';
+      if (rem === 0) setTimeout(() => location.reload(), 900);
+    });
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+{% endblock %}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}AvitCseExamHub{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/avit-logo.png') }}" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('campusrank_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+</head>
+<body>
+  {% if current_user and not hide_nav %}
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:20px;">
+      <a class="brand" href="{{ url_for('views.admin_portal' if current_user.role == 'ADMIN' else ('views.faculty_overview' if current_user.role == 'FACULTY' else 'views.dashboard')) }}" style="gap:10px;">
+        <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:54px;width:auto;object-fit:contain;" />
+        <span style="font-size:19px;font-weight:800;letter-spacing:-0.02em;"><span style="color:#2563eb;">AvitCse</span><span style="color:#991b1b;">ExamHub</span></span>
+      </a>
+      <nav class="nav">
+        {% if current_user.role == 'ADMIN' %}
+          <a href="{{ url_for('views.admin_portal') }}" class="{{ 'active' if request.endpoint == 'views.admin_portal' }}">Admin Portal</a>
+        {% endif %}
+        {% if current_user.role in ('FACULTY', 'ADMIN') %}
+          <a href="{{ url_for('views.faculty_overview') }}" class="{{ 'active' if request.endpoint in ('views.faculty_overview','views.faculty_monitor','views.faculty_exam_results') }}">Faculty Console</a>
+        {% endif %}
+        <a href="{{ url_for('views.dashboard') }}" class="{{ 'active' if request.endpoint == 'views.dashboard' }}">Scheduled Exams</a>
+        <a href="{{ url_for('views.practice_list') }}" class="{{ 'active' if request.endpoint in ('views.practice_list','views.practice_ide') }}">Problems</a>
+        {% if current_user.role == 'STUDENT' %}
+          <a href="{{ url_for('views.history') }}" class="{{ 'active' if request.endpoint == 'views.history' }}">My Results</a>
+        {% endif %}
+      </nav>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button type="button" class="btn btn-outline btn-sm theme-btn" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
+        <span data-theme-icon>🌙</span>
+        <span data-theme-label>Dark</span>
+      </button>
+      <div class="user-chip">
+        <div class="avatar">{{ current_user.name | initials }}</div>
+        <div>
+          <strong>{{ current_user.name }}</strong>
+          <div style="font-size:10.5px;color:var(--muted);">{{ current_user.role }} · {{ current_user.department }}</div>
+        </div>
+      </div>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('views.logout_page') }}">Logout</a>
+    </div>
+  </header>
+  {% endif %}
+  {% block content %}{% endblock %}
+  <script>
+    (function () {
+      function syncThemeBtns() {
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.querySelectorAll('[data-theme-icon]').forEach(function (el) { el.textContent = dark ? '☀️' : '🌙'; });
+        document.querySelectorAll('[data-theme-label]').forEach(function (el) { el.textContent = dark ? 'Light' : 'Dark'; });
+      }
+      window.toggleTheme = function () {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('campusrank_theme', next);
+        syncThemeBtns();
+      };
+      document.addEventListener('DOMContentLoaded', syncThemeBtns);
+      syncThemeBtns();
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='js/proctor.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

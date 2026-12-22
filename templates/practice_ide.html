@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% set hide_nav = True %}
+{% block title %}{{ problem.title }} — Practice IDE{% endblock %}
+{% block content %}
+<div class="ide-shell">
+  <header class="ide-top">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('views.practice_list') }}" style="background:transparent;color:#cbd5e1;border-color:#334155;">← Problems</a>
+      <strong>{{ problem.title }}</strong>
+      <span class="badge {{ 'b-green' if problem.difficulty=='Easy' else ('b-red' if problem.difficulty=='Hard' else 'b-amber') }}">{{ problem.difficulty }}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button type="button" class="btn btn-outline btn-sm theme-btn" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" style="background:transparent;color:#cbd5e1;border-color:#334155;">
+        <span data-theme-icon>🌙</span>
+      </button>
+      <div class="timer-box" id="stopwatch">⏱ 00:00</div>
+      <button class="btn btn-outline btn-sm" id="btn-reattempt" style="background:transparent;color:#cbd5e1;border-color:#334155;">↺ Reattempt</button>
+      {% if next_problem_id %}
+      <a class="btn btn-success btn-sm" href="{{ url_for('views.practice_ide', problem_id=next_problem_id) }}">Next →</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="ide-body">
+    <section class="ide-left">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <span class="badge {{ 'b-indigo' if problem.problem_type=='SQL' else 'b-green' }}">{{ 'SQL' if problem.problem_type=='SQL' else 'DSA · PY / JAVA' }}</span>
+        <span class="badge {{ 'b-green' if problem.difficulty=='Easy' else ('b-red' if problem.difficulty=='Hard' else 'b-amber') }}">{{ problem.difficulty }}</span>
+        <span class="badge b-gray">{{ problem.topic }}</span>
+        <span class="badge b-gray">{{ problem.points }} pts</span>
+      </div>
+      <h2 style="margin:4px 0 12px;font-size:21px;">{{ problem.title }}</h2>
+      <div style="font-size:13.5px;line-height:1.7;">{{ problem.description | fmt_md }}</div>
+
+      {% if problem.sql_tables %}
+        <div class="prob-sec-h">Database Schema &amp; Sample Rows</div>
+        {% for t in problem.sql_tables %}
+        <div style="margin:8px 0 12px;"><div style="font-size:12px;font-weight:700;color:#93c5fd;margin-bottom:4px;">🗄 Table: {{ t.name }}</div>
+          <table class="sql-tbl"><thead><tr>{% for c in t.columns %}<th>{{ c.name }} ({{ c.type }})</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in t.sampleRows %}<tr>{% for c in t.columns %}<td>{{ r[c.name] if r[c.name] is not none else 'NULL' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+        </div>
+        {% endfor %}
+      {% endif %}
+
+      {% if problem.input_format %}
+        <div class="prob-sec-h">Input Format</div>
+        <div style="font-size:13px;line-height:1.6;">{{ problem.input_format | fmt_md }}</div>
+      {% endif %}
+
+      {% if problem.output_format %}
+        <div class="prob-sec-h">Output Format</div>
+        <div style="font-size:13px;line-height:1.6;">{{ problem.output_format | fmt_md }}</div>
+      {% endif %}
+
+      {% if problem.constraints %}
+        <div class="prob-sec-h">Constraints</div>
+        <div style="font-size:13px;line-height:1.6;">{{ problem.constraints | fmt_md }}</div>
+      {% endif %}
+
+      <div class="prob-sec-h">Examples &amp; Explanations ({{ problem.sample_tests | length }} visible · {{ [0, problem.total_tests - (problem.sample_tests | length)] | max }} hidden)</div>
+      {% for tc in problem.sample_tests %}
+        <div class="sample-card">
+          <div class="sample-card-title">Example {{ loop.index }}</div>
+          {% if problem.problem_type == 'SQL' %}
+            <div style="font-size:11px;font-weight:700;opacity:0.7;">Expected Output:</div>
+            <pre>{{ tc.expected_output }}</pre>
+          {% else %}
+            <div style="font-size:11px;font-weight:700;opacity:0.7;">Input:</div>
+            <pre>{{ tc.input.rstrip() }}</pre>
+            <div style="font-size:11px;font-weight:700;opacity:0.7;">Output:</div>
+            <pre>{{ tc.expected_output.rstrip() }}</pre>
+          {% endif %}
+          {% if tc.explanation %}
+            <div class="sample-exp"><strong>Explanation:</strong> {{ tc.explanation | fmt_md }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+
+      <details class="hint-box">
+        <summary>💡 Need a Hint? (Approach &amp; Complexity)</summary>
+        <div style="margin-top:6px;line-height:1.55;">
+          Topic focus: <strong>{{ problem.topic }}</strong> ({{ problem.difficulty }}).
+          {% if problem.problem_type == 'SQL' %}
+            Write a read-only <code>SELECT</code> query matching the exact column order shown in the Example output.
+            Double-check edge cases like ties, <code>NULL</code> values, and <code>ORDER BY</code> direction.
+          {% else %}
+            Aim for optimal time &amp; space complexity within the given constraints.
+            Always test boundary cases (single element, all negatives, duplicates, empty/zero input) using <strong>Custom Input</strong> before submitting.
+          {% endif %}
+        </div>
+      </details>
+    </section>
+
+    <section class="ide-right">
+      <div class="ide-bar">
+        <select id="lang-sel" class="select" style="width:155px;padding:4px 8px;background:#0f172a;color:#e2e8f0;border-color:#334155;">
+          {% for l in languages %}<option value="{{ l.id }}">{{ l.label }}</option>{% endfor %}
+        </select>
+        <span style="font-size:11px;color:#94a3b8;">Auto-generated starter · Alt+R Run</span>
+      </div>
+      <div id="ed-host" style="flex:1;display:flex;min-height:0;"></div>
+      <div class="ide-console">
+        <div class="ide-console-head">
+          <div>
+            <button class="ctab active" data-ct="res">Results</button>
+            <button class="ctab" data-ct="cus">Custom Input</button>
+            <button class="ctab" data-ct="subs">Past Submissions ({{ submissions | length }})</button>
+            <button class="ctab" data-ct="lb">🏆 Leaderboard</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm" id="btn-run" style="background:#1e293b;color:#fff;border-color:#475569;">▶ Run</button>
+            <button class="btn btn-success btn-sm" id="btn-submit">✓ Submit</button>
+          </div>
+        </div>
+        <div class="ide-console-body" id="c-body">Run or submit your code to see results.</div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="code-modal"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+<script>
+  const PROB = {{ problem | tojson }};
+  let SUBS = {{ submissions | tojson }};
+  let curLang = document.getElementById('lang-sel').value;
+  let ctab = 'res', lastRun = null, startedAt = Date.now(), lbCache = null;
+  const localDrafts = {};
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fmt = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
+
+  setInterval(() => { document.getElementById('stopwatch').textContent = `⏱ ${fmt(Math.floor((Date.now() - startedAt) / 1000))}`; }, 1000);
+
+  const editor = new PyEditor(document.getElementById('ed-host'), {
+    language: curLang, value: (PROB.starter_code || {})[curLang] || '',
+    onChange: (v) => { localDrafts[curLang] = v; },
+    onRun: () => doRun(),
+  });
+
+  document.getElementById('lang-sel').addEventListener('change', (e) => {
+    curLang = e.target.value; editor.setLanguage(curLang); editor.setValue(localDrafts[curLang] ?? ((PROB.starter_code || {})[curLang] || ''));
+  });
+  document.getElementById('btn-reattempt').addEventListener('click', () => {
+    localDrafts[curLang] = (PROB.starter_code || {})[curLang] || '';
+    editor.setValue(localDrafts[curLang]); startedAt = Date.now(); lastRun = null; ctab = 'res'; renderC();
+    pyToast('Fresh reattempt started! Stopwatch reset.');
+  });
+
+  async function renderC() {
+    const body = document.getElementById('c-body');
+    document.querySelectorAll('.ctab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ct === ctab);
+      if (b.dataset.ct === 'subs') b.textContent = `Past Submissions (${SUBS.length})`;
+    });
+    if (ctab === 'cus') {
+      body.innerHTML = `<textarea id="cus-in" class="io-pre" style="width:100%;height:110px;">${esc(PROB.sample_tests[0]?.input || '')}</textarea>`;
+    } else if (ctab === 'subs') {
+      body.innerHTML = SUBS.length ? `<table class="sql-tbl"><thead><tr><th>Lang</th><th>Status</th><th>Score</th><th>Solve Time</th><th>Code</th></tr></thead><tbody>${SUBS.map((s, i) => `<tr><td>${esc(s.language)}</td><td>${esc(s.status)}</td><td>${s.score}/${s.max_score}</td><td>${s.time_taken_sec ? fmt(s.time_taken_sec) : '—'}</td><td><button class="btn btn-sm btn-outline" style="color:#e2e8f0;background:#1e293b;border-color:#475569;" onclick="viewSub(${i})">View / Load</button></td></tr>`).join('')}</tbody></table>` : 'No past submissions yet.';
+    } else if (ctab === 'lb') {
+      if (!lbCache) lbCache = await (await fetch(`/api/practice/${PROB.id}/leaderboard`)).json();
+      const rows = lbCache.leaderboard || [];
+      const my = lbCache.my_rank;
+      const myLine = my ? `<div style="margin-bottom:8px;font-size:12px;color:#a5b4fc;">Your Rank: <strong>#${my.rank}</strong> of ${lbCache.total_solvers} · Solve Time: <strong>${my.time_taken_sec ? fmt(my.time_taken_sec) : '—'}</strong></div>` : '';
+      const fmtSubDt = (iso) => { try { return new Date(iso).toLocaleString(undefined, { month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' }); } catch { return '—'; } };
+      body.innerHTML = myLine + (rows.length ? `<table class="sql-tbl"><thead><tr><th>Rank</th><th>Solver</th><th>Dept</th><th>Lang</th><th>Solve Time</th><th>Submitted At</th></tr></thead><tbody>${rows.map((r) => `<tr style="${r.is_me ? 'background:rgba(16,185,129,0.18);' : ''}"><td>#${r.rank}</td><td class="mono">${esc(r.display_id)}</td><td>${esc(r.department)}</td><td>${esc(r.language.toUpperCase())}</td><td>${r.time_taken_sec ? fmt(r.time_taken_sec) : '—'}</td><td>${esc(fmtSubDt(r.created_at))}</td></tr>`).join('')}</tbody></table>` : 'Be the first to solve!');
+    } else {
+      if (!lastRun) { body.innerHTML = 'Run or submit your code.'; return; }
+      const st = lastRun.overallStatus || lastRun.status;
+      const fmtErr = (err) => {
+        if (!err) return '';
+        const clean = String(err).replace(/File ".*?([^\\/]+\.(?:py|java))"/g, 'File "$1"');
+        const mLine = clean.match(/line\s+(\d+)|:(\d+):/i);
+        const lineBadge = mLine ? `<span class="badge b-red" style="margin-right:6px;">Line ${mLine[1] || mLine[2]}</span>` : '';
+        return `<div style="margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.14);border:1px solid #dc2626;color:#fca5a5;">
+          <div style="font-weight:700;margin-bottom:4px;">${lineBadge}Runtime / Syntax Error</div>
+          <pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;">${esc(clean)}</pre>
+        </div>`;
+      };
+      const results = lastRun.results || [];
+      const firstErr = results.find((r) => r.stderr)?.stderr || '';
+      const isAcc = st === 'ACCEPTED' || st === 'PASSED';
+      const statusColor = isAcc ? '#10b981' : '#ef4444';
+      const statusLabel = isAcc ? 'Accepted' : st.replace(/_/g, ' ');
+      const rtMs = lastRun.totalTimeMs ?? lastRun.execution_ms ?? 0;
+
+      if (lastRun.compileError || firstErr) {
+        body.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><strong style="font-size:16px;color:${statusColor};">${esc(statusLabel)}</strong><span style="font-size:12px;color:#94a3b8;">Runtime: ${rtMs} ms</span></div>` +
+          fmtErr(lastRun.compileError || firstErr);
+        return;
+      }
+
+      const samples = results.filter((r) => r.isSample);
+      const hiddens = results.filter((r) => !r.isSample);
+      window._lcCases = samples;
+      window._lcIdx = Math.min(window._lcIdx || 0, Math.max(0, samples.length - 1));
+      window.pickLcCase = (idx) => { window._lcIdx = idx; renderC(); };
+
+      const casePills = samples.map((r, i) => `
+        <button type="button" onclick="pickLcCase(${i})" class="btn btn-sm" style="background:${i===window._lcIdx ? '#334155' : '#1e293b'};color:#e2e8f0;border:1px solid ${i===window._lcIdx ? '#64748b' : '#334155'};">
+          <span style="color:${r.passed ? '#10b981' : '#ef4444'};margin-right:4px;">${r.passed ? '✓' : '✕'}</span>Case ${i + 1}
+        </button>`).join('');
+
+      const cur = samples[window._lcIdx];
+      let caseDetail = '';
+      if (cur) {
+        if (cur.isSql && cur.rows && cur.columns) {
+          caseDetail = `<table class="sql-tbl" style="margin-top:8px;"><thead><tr>${cur.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${cur.rows.map((rw) => `<tr>${cur.columns.map((c) => `<td>${esc(rw[c] ?? 'NULL')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        } else {
+          caseDetail = `
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+              ${cur.input !== undefined ? `<div><div style="font-size:11px;color:#94a3b8;margin-bottom:3px;">Input</div><pre class="io-pre">${esc(cur.input || '—')}</pre></div>` : ''}
+              <div><div style="font-size:11px;color:#94a3b8;margin-bottom:3px;">Output</div><pre class="io-pre" style="border-color:${cur.passed ? '#059669' : '#dc2626'};">${esc(cur.actualOutput || '(empty)')}</pre></div>
+              ${cur.expectedOutput !== null && cur.expectedOutput !== undefined ? `<div><div style="font-size:11px;color:#94a3b8;margin-bottom:3px;">Expected</div><pre class="io-pre">${esc(cur.expectedOutput)}</pre></div>` : ''}
+            </div>`;
+        }
+      }
+      const hiddenSummary = hiddens.length ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">${hiddens.map((r) => `<span style="font-size:11.5px;color:${r.passed ? '#34d399' : '#f87171'};">${r.passed ? '✓' : '✕'} Hidden #${r.index}</span>`).join('')}</div>` : '';
+
+      body.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+          <strong style="font-size:16px;color:${statusColor};">${esc(statusLabel)}</strong>
+          <span style="font-size:12px;color:#94a3b8;">Runtime: ${rtMs} ms</span>
+          <span style="font-size:12px;color:#94a3b8;">${lastRun.passedCount ?? lastRun.passed_count}/${lastRun.totalCount ?? lastRun.total_count} passed</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">${casePills}</div>
+        ${caseDetail}
+        ${hiddenSummary}`;
+    }
+  }
+
+  window.viewSub = (idx) => {
+    const s = SUBS[idx];
+    document.getElementById('code-modal').innerHTML = `<div class="modal-bg" onclick="if(event.target===this)this.remove()"><div class="modal-box"><h3 style="margin-top:0;">Past Submission (${esc(s.language.toUpperCase())}) — ${s.score}/${s.max_score}</h3><pre class="io-pre" style="max-height:360px;overflow:auto;">${esc(s.code)}</pre><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button class="btn btn-outline" onclick="document.getElementById('code-modal').innerHTML=''">Close</button><button class="btn btn-primary" onclick="loadSub(${idx})">Load into Editor</button></div></div></div>`;
+  };
+  window.loadSub = (idx) => {
+    const s = SUBS[idx]; curLang = s.language; document.getElementById('lang-sel').value = curLang;
+    editor.setLanguage(curLang); editor.setValue(s.code); localDrafts[curLang] = s.code;
+    document.getElementById('code-modal').innerHTML = ''; pyToast('Loaded past code into editor!');
+  };
+
+  async function doRun() {
+    const body = { language: curLang, code: editor.getValue() };
+    if (ctab === 'cus') body.custom_input = document.getElementById('cus-in')?.value || '';
+    lastRun = (await (await fetch(`/api/practice/${PROB.id}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).run;
+    ctab = 'res'; renderC();
+  }
+  async function doSubmit() {
+    const taken = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+    const sub = (await (await fetch(`/api/practice/${PROB.id}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: curLang, code: editor.getValue(), time_taken_sec: taken }) })).json()).submission;
+    lastRun = sub; SUBS.unshift(sub); lbCache = null; ctab = 'res'; renderC();
+    try {
+      lbCache = await (await fetch(`/api/practice/${PROB.id}/leaderboard`)).json();
+      const lbTab = document.querySelector('[data-ct="lb"]');
+      if (lbTab && lbCache.my_rank) lbTab.textContent = `🏆 Leaderboard (#${lbCache.my_rank.rank})`;
+    } catch (_) {}
+    pyToast(`${sub.status} in ${fmt(taken)}! (${sub.score}/${sub.max_score})`, sub.status === 'ACCEPTED' ? 'ok' : 'warn');
+  }
+  document.getElementById('btn-run').addEventListener('click', doRun);
+  document.getElementById('btn-submit').addEventListener('click', doSubmit);
+  document.querySelectorAll('.ctab').forEach((b) => b.addEventListener('click', () => { ctab = b.dataset.ct; renderC(); }));
+</script>
+{% endblock %}

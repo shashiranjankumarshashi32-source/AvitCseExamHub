@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% set hide_nav = True %}
+{% block title %}Admin Login — AvitCseExamHub{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <section class="auth-side" style="background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 60%,#312e81 100%);">
+    <div class="brand" style="color:#fff;gap:14px;align-items:center;">
+      <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:76px;width:auto;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.35));" />
+      <span style="font-size:26px;font-weight:800;letter-spacing:-0.02em;">AvitCseExamHub</span>
+    </div>
+    <div>
+      <span class="badge" style="background:rgba(245,158,11,0.22);color:#fcd34d;">Master Administration</span>
+      <h1>Master Control Portal for CampusRank.</h1>
+      <p>Dedicated sign-in for the Master Administrator to approve faculty accounts, oversee all students &amp; exams, inspect complete login and activity audit logs, and export compliance reports to CSV.</p>
+      <div class="auth-feats">
+        <div class="auth-feat"><strong>🛡 Full Audit Trail</strong>Every Admin, Faculty &amp; Student login and action recorded.</div>
+        <div class="auth-feat"><strong>✅ Two-Tier Approvals</strong>Admin approves Faculty; Faculty approves Students.</div>
+        <div class="auth-feat"><strong>📊 Filter &amp; Sort Logs</strong>Filter by role, action, or status and sort any column.</div>
+        <div class="auth-feat"><strong>⬇ One-Click CSV</strong>Download filtered audit logs directly as CSV spreadsheets.</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#cbd5e1;">Restricted Access · Authorized Administrators Only</div>
+  </section>
+
+  <section class="auth-form-col">
+    <div class="auth-card">
+      <div style="margin-bottom:14px;">
+        <span class="badge b-amber" style="margin-bottom:6px;display:inline-block;">Admin Portal</span>
+        <h2 style="margin:0;">Master Admin Sign In</h2>
+      </div>
+      <div class="alert-err" id="adm-err"></div>
+      <form id="form-adm-login">
+        <div class="field"><label>Admin Email ID</label><input class="input" type="email" name="email" placeholder="avitcse@avit.ac.in" required /></div>
+        <div class="field"><label>Password</label><input class="input" type="password" name="password" placeholder="Administrator password" required /></div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Sign In as Master Admin</button>
+      </form>
+      <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);text-align:center;">
+        <a href="{{ url_for('views.auth_page') }}" style="font-size:13px;color:var(--primary);text-decoration:none;">← Back to Student &amp; Faculty Login</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const errBox = document.getElementById('adm-err');
+  document.getElementById('form-adm-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.style.display = 'none';
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    const res = await fetch('/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      errBox.textContent = d.error || 'Login failed';
+      errBox.style.display = 'block';
+      return;
+    }
+    window.location.href = d.redirect || '/admin';
+  });
+</script>
+{% endblock %}

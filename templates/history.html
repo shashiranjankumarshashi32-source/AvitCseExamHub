@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}My Results — CampusRank{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div><h1>My Results &amp; Retest History</h1><p>Scores, statuses, and archived previous attempts.</p></div>
+  </div>
+  <div class="table-wrap" style="margin-bottom:24px;">
+    <table>
+      <thead><tr><th>Exam</th><th>Status</th><th>Score</th><th>Violations</th><th>Retest</th><th>Submitted</th><th></th></tr></thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td><strong>{{ a.exam_title }}</strong></td>
+          <td><span class="badge {{ 'b-green' if a.status=='SUBMITTED' else ('b-red' if 'CANCEL' in a.status or 'TERM' in a.status else 'b-amber') }}">{{ a.status }}</span></td>
+          <td class="mono"><strong>{{ a.total_score }}</strong> / {{ a.max_score }}</td>
+          <td class="mono">{{ a.violation_count }}</td>
+          <td>{% if a.retest_status %}<span class="badge {{ 'b-amber' if a.retest_status=='PENDING' else ('b-green' if a.retest_status=='APPROVED' else 'b-red') }}">{{ a.retest_status }}</span>{% else %}—{% endif %}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ a.submitted_at | fmt_dt }}</td>
+          <td><a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=a.id) }}">{{ 'Resume' if a.status=='IN_PROGRESS' else 'View / Retest' }}</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">No exam attempts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if archived %}
+  <h3 style="margin:0 0 10px;">Archived Attempts (Retest History)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Exam</th><th>Previous Status</th><th>Score</th><th>Violations</th><th>Archived</th></tr></thead>
+      <tbody>
+        {% for h in archived %}
+        <tr>
+          <td class="mono">#{{ h.attempt_number }}</td>
+          <td><strong>{{ h.exam_title }}</strong></td>
+          <td><span class="badge b-gray">{{ h.status }}</span></td>
+          <td class="mono">{{ h.total_score }} / {{ h.max_score }}</td>
+          <td class="mono">{{ h.violation_count }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ h.archived_at | fmt_dt }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}

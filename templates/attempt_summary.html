@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Exam Summary — {{ exam.title }}{% endblock %}
+{% block content %}
+<main class="container" style="max-width:780px;">
+  <div class="card" style="text-align:center;border-top:5px solid {{ 'var(--danger)' if 'CANCEL' in attempt.status or 'TERM' in attempt.status else 'var(--accent)' }};margin-bottom:18px;">
+    <span class="badge {{ 'b-red' if 'CANCEL' in attempt.status or 'TERM' in attempt.status else 'b-green' }}">{{ attempt.status }}</span>
+    <h1 style="margin:8px 0 4px;">{{ 'Exam Locked & Auto-Submitted' if 'CANCEL' in attempt.status else 'Exam Submitted' }}</h1>
+    <p style="color:var(--muted);margin:0;">{{ exam.title }} {% if attempt.termination_reason %}· {{ attempt.termination_reason }}{% endif %}</p>
+    <div class="kpi-grid" style="margin:20px 0 0;">
+      <div class="kpi"><span>Score</span><strong style="color:var(--accent);">{{ attempt.total_score }} / {{ attempt.max_score }}</strong></div>
+      <div class="kpi"><span>Violations</span><strong style="color:{{ 'var(--danger)' if attempt.violation_count else 'var(--accent)' }};">{{ attempt.violation_count }}</strong></div>
+      <div class="kpi"><span>Submitted</span><strong style="font-size:13px;padding-top:10px;">{{ attempt.submitted_at | fmt_dt }}</strong></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px;">
+    {% if retest_request and retest_request.status == 'PENDING' %}
+      <span class="badge b-amber">⏳ Retest Pending Review</span>
+      <p style="margin:6px 0 0;color:var(--muted);font-size:13px;">Reason: "{{ retest_request.reason }}"</p>
+    {% elif retest_request and retest_request.status == 'REJECTED' %}
+      <span class="badge b-red">Retest Declined</span>
+      <p style="margin:6px 0 10px;color:var(--muted);font-size:13px;">Note: {{ retest_request.faculty_note }}</p>
+      <button class="btn btn-outline btn-sm" id="btn-req-rt">Submit New Request</button>
+    {% else %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div><strong>🔄 Faced a mistake or technical issue?</strong><div style="font-size:12.5px;color:var(--muted);">Request a retest — your previous attempt is archived safely for audit.</div></div>
+        <button class="btn btn-warn btn-sm" id="btn-req-rt">🔄 Request Retest</button>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-bottom:18px;">
+    <h3 style="margin:0 0 10px;">Problem Breakdown</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Problem</th><th>Passed</th><th>Score</th></tr></thead>
+      <tbody>
+        {% for p in problems %}
+        {% set pr = progress.get(p.id) %}
+        <tr><td class="mono">Q{{ loop.index }}</td><td><strong>{{ p.title }}</strong></td><td class="mono">{{ pr.best_passed if pr else 0 }}/{{ p.total_tests }}</td><td class="mono">{{ pr.best_score if pr else 0 }}/{{ p.points }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div style="display:flex;justify-content:center;gap:10px;">
+    <a class="btn btn-primary" href="{{ url_for('views.dashboard') }}">Back to Dashboard</a>
+    <a class="btn btn-outline" href="{{ url_for('views.history') }}">My Results</a>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  const btn = document.getElementById('btn-req-rt');
+  if (btn) btn.addEventListener('click', async () => {
+    const reason = prompt('Briefly explain why you need a retest (min 5 characters):');
+    if (!reason) return;
+    const res = await fetch('/api/attempts/{{ attempt.id }}/request-retest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    const d = await res.json();
+    if (!res.ok) return pyToast(d.error || 'Failed', 'err');
+    pyToast('Retest request sent!');
+    location.reload();
+  });
+</script>
+{% endblock %}

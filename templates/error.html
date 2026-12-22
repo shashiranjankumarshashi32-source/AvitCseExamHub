@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — CampusRank{% endblock %}
+{% block content %}
+<main class="container" style="max-width:540px;text-align:center;margin-top:60px;">
+  <div class="card">
+    <h1 style="font-size:46px;margin:0;color:var(--primary);">{{ code }}</h1>
+    <p style="color:var(--muted);">{{ message }}</p>
+    <a class="btn btn-primary" href="/">Go Home</a>
+  </div>
+</main>
+{% endblock %}

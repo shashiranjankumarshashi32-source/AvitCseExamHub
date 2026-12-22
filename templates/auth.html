@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% set hide_nav = True %}
+{% block title %}Sign In — AvitCseExamHub{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <section class="auth-side" style="background:linear-gradient(160deg,rgba(15,23,42,0.72) 0%,rgba(30,27,75,0.62) 50%,rgba(15,23,42,0.84) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat;position:relative;">
+    <div class="brand" style="gap:16px;align-items:center;">
+      <div style="background:#fff;padding:0;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.3);display:inline-flex;align-items:center;">
+        <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:76px;width:auto;display:block;object-fit:cover;" />
+      </div>
+      <span style="font-size:30px;font-weight:900;letter-spacing:-0.02em;text-shadow:0 2px 12px rgba(0,0,0,0.45);"><span style="color:#3b82f6;">AvitCse</span><span style="color:#b91c1c;">ExamHub</span></span>
+    </div>
+    <div>
+      <span class="badge" style="background:rgba(16,185,129,0.25);color:#6ee7b7;backdrop-filter:blur(6px);border:1px solid rgba(110,231,183,0.3);">College Coding Assessment Platform</span>
+      <h1 style="text-shadow:0 2px 14px rgba(0,0,0,0.45);">Proctored College Exams for Python, Java &amp; SQL.</h1>
+      <p style="color:#e2e8f0;text-shadow:0 1px 6px rgba(0,0,0,0.35);">Scheduled assessments with no access codes, fair 2-warning proctoring (locked on the 3rd), live Camera &amp; Mic monitoring, 122+ LeetCode-style Problems, and role-based Admin &amp; Faculty portals.</p>
+      <div class="auth-feats">
+        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>⚠ 2 Warnings → Lock #3</strong>Students get 2 chances before exam auto-submits and locks.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>📅 Scheduled Exams</strong>No codes needed — opens automatically at start time.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>🎥 Camera &amp; Mic Check</strong>Live webcam preview, mic meter &amp; sustained noise alerts.</div>
+        <div class="auth-feat" style="background:rgba(15,23,42,0.58);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);"><strong>🛡 Two-Tier Approvals</strong>Admin approves Faculty; Faculty approves Students.</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#cbd5e1;text-shadow:0 1px 4px rgba(0,0,0,0.4);">AvitCseExamHub · Built for 1,000+ Concurrent College Students</div>
+  </section>
+
+  <section class="auth-form-col">
+    <div class="auth-card" style="border-top:4px solid var(--primary);box-shadow:0 20px 50px rgba(15,23,42,0.10);">
+      <div style="margin-bottom:16px;">
+        <span class="badge b-indigo" style="margin-bottom:8px;display:inline-block;">AVIT CSE · Coding &amp; Exam Portal</span>
+        <h2 id="auth-title" style="margin:0 0 4px;font-size:24px;">Sign In</h2>
+        <div id="auth-sub" style="font-size:12.5px;color:var(--muted);">Unified portal for Students, Faculty &amp; Administrators</div>
+      </div>
+      <div class="tabs-3">
+        <button class="active" data-tab="login">Login</button>
+        <button data-tab="student">Create Student</button>
+        <button data-tab="faculty">Create Faculty</button>
+      </div>
+      <div class="alert-err" id="auth-err"></div>
+
+      <form id="form-login">
+        <div class="field"><label>Email ID</label><input class="input" type="email" name="email" placeholder="you@avit.ac.in" autocomplete="email" required /></div>
+        <div class="field">
+          <label>Password</label>
+          <div style="position:relative;">
+            <input class="input" type="password" name="password" id="login-pw" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:42px;" />
+            <button type="button" onclick="const p=document.getElementById('login-pw');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁':'🙈';" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:14px;color:var(--muted);" title="Show/Hide Password">👁</button>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;padding:11px;font-weight:600;">Sign In →</button>
+        <div style="margin-top:14px;text-align:center;font-size:11.5px;color:var(--muted);">
+          New students &amp; faculty require account approval before signing in.
+        </div>
+      </form>
+
+      <form id="form-student" style="display:none;">
+        <div class="field"><label>Full Name *</label><input class="input" name="name" required /></div>
+        <div class="grid-3">
+          <div class="field"><label>Registration No *</label><input class="input mono" name="reg_no" placeholder="REG2026009" required /></div>
+          <div class="field"><label>Department *</label><select class="select" name="department"><option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>EEE</option><option>ME</option><option>CE</option></select></div>
+          <div class="field"><label>Semester *</label><select class="select" name="semester">{% for s in range(1,9) %}<option value="{{ s }}" {{ 'selected' if s==4 }}>Sem {{ s }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Email ID *</label><input class="input" type="email" name="email" required /></div>
+          <div class="field"><label>Mobile Number *</label><input class="input" name="mobile" placeholder="9876543210" required /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Create Password *</label><input class="input" type="password" name="password" minlength="6" required /></div>
+          <div class="field"><label>Confirm Password *</label><input class="input" type="password" name="confirm_password" minlength="6" required /></div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Register Student</button>
+      </form>
+
+      <form id="form-faculty" style="display:none;">
+        <div class="field"><label>Full Name *</label><input class="input" name="name" required /></div>
+        <div class="grid-3">
+          <div class="field"><label>Faculty ID *</label><input class="input mono" name="faculty_id" placeholder="FAC2026001" required /></div>
+          <div class="field"><label>Department *</label><select class="select" name="department"><option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>ME</option><option>ADMIN</option></select></div>
+          <div class="field"><label>Mobile Number *</label><input class="input" name="mobile" placeholder="9876543210" required /></div>
+        </div>
+        <div class="field"><label>Email ID *</label><input class="input" type="email" name="email" required /></div>
+        <div class="grid-2">
+          <div class="field"><label>Password *</label><input class="input" type="password" name="password" minlength="6" required /></div>
+          <div class="field"><label>Confirm Password *</label><input class="input" type="password" name="confirm_password" minlength="6" required /></div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Request Faculty / Staff Account</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const errBox = document.getElementById('auth-err');
+  const showErr = (m) => { errBox.textContent = m; errBox.style.display = 'block'; };
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const t = btn.dataset.tab;
+      ['login', 'student', 'faculty'].forEach((k) => {
+        document.getElementById('form-' + k).style.display = k === t ? 'block' : 'none';
+      });
+      document.getElementById('auth-title').textContent = t === 'login' ? 'Sign In' : t === 'student' ? 'Student Registration' : 'Faculty / Staff Registration';
+      errBox.style.display = 'none';
+    });
+  });
+  window.quickFill = (email, pass) => {
+    const f = document.getElementById('form-login');
+    f.email.value = email; f.password.value = pass; f.requestSubmit();
+  };
+  async function postForm(form, url) {
+    const body = Object.fromEntries(new FormData(form).entries());
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) return showErr(data.error || 'Request failed');
+    if (data.pending) {
+      errBox.style.display = 'block';
+      errBox.style.background = 'var(--warn-soft)';
+      errBox.style.color = 'var(--warn)';
+      errBox.textContent = data.message;
+      form.reset();
+      return;
+    }
+    window.location.href = data.redirect || '/dashboard';
+  }
+  document.getElementById('form-login').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/login'); });
+  document.getElementById('form-student').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/register-student'); });
+  document.getElementById('form-faculty').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/register-faculty'); });
+</script>
+{% endblock %}

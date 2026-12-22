@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Live Monitor — {{ exam.title }}{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <h1>👁 Live Proctor Monitor — {{ exam.title }}</h1>
+      <p>Candidate personal details are anonymized for privacy. Policy: {{ exam.max_violations - 1 }} warnings → lock on #{{ exam.max_violations }}.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <span class="badge b-green" id="live-pill">● Live (5s)</span>
+      <button class="btn btn-outline btn-sm" id="btn-pause">Pause Refresh</button>
+      <button class="btn btn-warn btn-sm" id="btn-bulk-rt">🔄 Bulk Retest</button>
+      <button class="btn btn-outline btn-sm" id="btn-plag">🔍 Plagiarism</button>
+      <a class="btn btn-outline btn-sm" href="/api/faculty/exams/{{ exam.id }}/export-csv">⬇ CSV</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('views.faculty_overview') }}">← Back</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Active Now</span><strong id="k-live" style="color:var(--primary);">0</strong></div>
+    <div class="kpi"><span>Submitted</span><strong id="k-done" style="color:var(--accent);">0</strong></div>
+    <div class="kpi"><span>Flagged / Locked</span><strong id="k-flag" style="color:var(--danger);">0</strong></div>
+    <div class="kpi"><span>Noise Alerts</span><strong id="k-noise" style="color:var(--warn);">0</strong></div>
+  </div>
+
+  <div class="table-wrap" style="margin-bottom:20px;">
+    <table>
+      <thead><tr><th>Candidate ID</th><th>Dept</th><th>Status</th><th>Cam / Mic</th><th>Score</th><th>Violations</th><th>Noise</th><th style="text-align:right;">Controls</th></tr></thead>
+      <tbody id="mon-tbody"></tbody>
+    </table>
+  </div>
+
+  <div id="hist-wrap"></div>
+  <div id="plag-out" style="margin-top:20px;"></div>
+</main>
+<div id="audit-modal"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const EXAM_ID = "{{ exam.id }}";
+  let paused = false;
+  let latestAttempts = [];
+  let maxV = {{ exam.max_violations }};
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fmtT = (iso) => { if (!iso) return '—'; try { return new Date(iso).toLocaleTimeString(); } catch { return iso; } };
+
+  function statusClass(st) {
+    if (st === 'SUBMITTED') return 'b-green';
+    if (st.includes('CANCEL') || st.includes('TERM')) return 'b-red';
+    if (st === 'IN_PROGRESS') return 'b-indigo';
+    return 'b-amber';
+  }
+
+  function renderMonitor(data) {
+    latestAttempts = data.attempts || [];
+    maxV = data.max_violations || maxV;
+    const live = latestAttempts.filter((a) => a.status === 'IN_PROGRESS').length;
+    const done = latestAttempts.filter((a) => a.status === 'SUBMITTED').length;
+    const flag = latestAttempts.filter((a) => a.violation_count > 0 || a.status.includes('CANCEL')).length;
+    const noise = latestAttempts.reduce((acc, a) => acc + (a.noise_alerts || 0), 0);
+    document.getElementById('k-live').textContent = live;
+    document.getElementById('k-done').textContent = done;
+    document.getElementById('k-flag').textContent = flag;
+    document.getElementById('k-noise').textContent = noise;
+
+    const tb = document.getElementById('mon-tbody');
+    tb.innerHTML = latestAttempts.length ? latestAttempts.map((a, idx) => `
+      <tr>
+        <td class="mono"><strong>${esc(a.display_id)}</strong></td>
+        <td>${esc(a.department)}</td>
+        <td><span class="badge ${statusClass(a.status)}">${esc(a.status)}</span></td>
+        <td>
+          <span class="badge ${a.cam_status === 'ON' ? 'b-green' : 'b-gray'}">CAM ${esc(a.cam_status)}</span>
+          <span class="badge ${a.mic_status === 'ON' ? 'b-green' : 'b-gray'}">MIC ${esc(a.mic_status)}</span>
+        </td>
+        <td class="mono">${a.total_score}/${a.max_score}</td>
+        <td class="mono">${a.violation_count}/${maxV}</td>
+        <td class="mono">${a.noise_alerts || 0}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick="showAudit(${idx})">Logs (${(a.events || []).length})</button>
+          ${a.status === 'IN_PROGRESS' ? `<button class="btn btn-danger btn-sm" onclick="term('${a.id}')">Stop</button>` : ''}
+          <button class="btn btn-outline btn-sm" onclick="retest('${a.id}')">🔄 Retest</button>
+        </td>
+      </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">No candidates have started yet.</td></tr>`;
+
+    const hist = data.history || [];
+    document.getElementById('hist-wrap').innerHTML = hist.length ? `
+      <h3>Archived Retest History (${hist.length})</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>Candidate ID</th><th>Dept</th><th>Previous Status</th><th>Score</th><th>Reason</th><th>Archived</th></tr></thead>
+        <tbody>${hist.map((h) => `<tr><td class="mono">#${h.attempt_number}</td><td class="mono">${esc(h.display_id)}</td><td>${esc(h.department)}</td><td>${esc(h.status)}</td><td class="mono">${h.total_score}/${h.max_score}</td><td>${esc(h.retest_reason)}</td><td style="font-size:12px;">${fmtT(h.archived_at)}</td></tr>`).join('')}</tbody>
+      </table></div>` : '';
+  }
+
+  async function refresh() {
+    if (paused) return;
+    try {
+      const res = await fetch(`/api/faculty/exams/${EXAM_ID}/monitor-json`);
+      if (res.ok) renderMonitor(await res.json());
+    } catch {}
+  }
+
+  window.showAudit = (idx) => {
+    const a = latestAttempts[idx];
+    const events = a.events || [];
+    document.getElementById('audit-modal').innerHTML = `
+      <div class="modal-bg" onclick="if(event.target===this)this.remove()">
+        <div class="modal-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 style="margin:0;">Audit Timeline — ${esc(a.display_id)}</h2>
+            <button class="btn btn-outline btn-sm" onclick="document.getElementById('audit-modal').innerHTML=''">✕</button>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:0;">Status: <strong>${esc(a.status)}</strong> · Violations: ${a.violation_count}/${maxV} · Noise Alerts: ${a.noise_alerts || 0}</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${events.length ? events.map((ev) => `
+              <div style="display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:var(--bg);border-left:4px solid ${ev.severity==='CRITICAL'?'var(--danger)':ev.severity==='WARN'?'var(--warn)':'var(--accent)'};">
+                <span class="badge ${ev.severity==='CRITICAL'?'b-red':ev.severity==='WARN'?'b-amber':'b-green'}">${esc(ev.event_type)}</span>
+                <div style="flex:1;font-size:12.5px;">
+                  <div>${esc(ev.details)} ${ev.counts_as_violation ? '<strong style="color:var(--danger);">[Counted]</strong>' : ''}</div>
+                  <small style="color:var(--muted);">${fmtT(ev.created_at)}</small>
+                </div>
+              </div>`).join('') : '<div style="color:var(--muted);">No events logged yet.</div>'}
+          </div>
+        </div>
+      </div>`;
+  };
+
+  document.getElementById('btn-pause').addEventListener('click', (e) => {
+    paused = !paused;
+    e.target.textContent = paused ? 'Resume Refresh' : 'Pause Refresh';
+    const lp = document.getElementById('live-pill');
+    lp.textContent = paused ? '❚❚ Paused' : '● Live (5s)';
+    lp.className = 'badge ' + (paused ? 'b-gray' : 'b-green');
+  });
+
+  window.term = async (aid) => {
+    if (!confirm('Force stop and auto-grade?')) return;
+    await fetch(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/terminate`, { method: 'POST' });
+    refresh();
+  };
+  window.retest = async (aid) => {
+    const reason = prompt('Reason for granting retest:') || 'Granted by faculty.';
+    await fetch(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/retest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
+    refresh();
+  };
+  document.getElementById('btn-bulk-rt').addEventListener('click', async () => {
+    if (!confirm('Grant retest to all cancelled/flagged attempts?')) return;
+    const d = await (await fetch(`/api/faculty/exams/${EXAM_ID}/grant-retest-bulk`, { method: 'POST' })).json();
+    pyToast(`Granted retest to ${d.granted} candidate(s).`); refresh();
+  });
+  document.getElementById('btn-plag').addEventListener('click', async () => {
+    const d = await (await fetch(`/api/faculty/exams/${EXAM_ID}/plagiarism`)).json();
+    document.getElementById('plag-out').innerHTML = d.pairs.length
+      ? `<div class="card"><h3>Flagged Similarity Pairs</h3>${d.pairs.map((p) => `<div style="margin-bottom:8px;"><strong>${esc(p.problem_title)}</strong> — <span class="badge b-red">${p.similarity}%</span> (${esc(p.candidate_a.display_id)} vs ${esc(p.candidate_b.display_id)})</div>`).join('')}</div>`
+      : `<div class="card">✓ No suspicious similarity found (all &lt; 65%).</div>`;
+  });
+
+  // Initial load + 5s auto-refresh
+  refresh();
+  setInterval(refresh, 5000);
+</script>
+{% endblock %}

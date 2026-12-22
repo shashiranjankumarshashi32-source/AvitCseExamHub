@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Results & Analysis — {{ exam.title }}{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <a href="{{ url_for('views.faculty_overview') }}" style="color:var(--primary);text-decoration:none;font-size:13px;">← Back to Scheduled Exams</a>
+        <span class="badge {{ 'b-green' if exam.schedule_state=='LIVE' else ('b-indigo' if exam.schedule_state=='UPCOMING' else 'b-gray') }}">{{ exam.schedule_state }}</span>
+      </div>
+      <h1>{{ exam.title }} — Results &amp; Analysis</h1>
+      <p>Target: {{ exam.target_dept or 'ALL' }}{% if exam.target_semester and exam.target_semester != 'ALL' %} · Sem {{ exam.target_semester }}{% endif %} · {{ exam.duration_minutes }} min · Total {{ analysis.total_exam_pts }} pts · Lock on violation #{{ exam.max_violations }}</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('views.faculty_monitor', exam_id=exam.id) }}">👁 Live Monitor</a>
+      <a class="btn btn-outline btn-sm" href="/api/faculty/exams/{{ exam.id }}/export-csv">⬇ Export CSV</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Total Attempts</span><strong>{{ analysis.total_attempts }}</strong></div>
+    <div class="kpi"><span>Average Score</span><strong style="color:var(--primary);">{{ analysis.avg_score }} <small style="font-size:12px;color:var(--muted);">({{ analysis.avg_pct }}%)</small></strong></div>
+    <div class="kpi"><span>Highest / Lowest</span><strong style="color:var(--accent);">{{ analysis.max_score }} <span style="color:var(--muted);font-weight:400;">/</span> {{ analysis.min_score }}</strong></div>
+    <div class="kpi"><span>Pass Rate (≥40%)</span><strong style="color:{{ 'var(--accent)' if analysis.pass_rate>=50 else 'var(--warn)' }};">{{ analysis.pass_rate }}%</strong></div>
+    <div class="kpi"><span>Total Violations</span><strong style="color:{{ 'var(--danger)' if analysis.total_violations else 'var(--accent)' }};">{{ analysis.total_violations }}</strong></div>
+    <div class="kpi"><span>Flagged / Locked</span><strong style="color:{{ 'var(--danger)' if analysis.flagged_count else 'var(--muted)' }};">{{ analysis.flagged_count }}</strong></div>
+  </div>
+
+  <div class="subtabs">
+    <button class="subtab active" data-rt="analysis">📊 Result Analysis</button>
+    <button class="subtab" data-rt="leaderboard">🏆 Leaderboard ({{ attempts | length }})</button>
+    <button class="subtab" data-rt="details">📋 Student Results &amp; Violations ({{ attempts | length }})</button>
+  </div>
+
+  <!-- RESULT ANALYSIS -->
+  <section id="rt-analysis">
+    <div class="grid-2" style="align-items:start;margin-bottom:16px;">
+      <div class="card">
+        <h3 style="margin:0 0 12px;">Score Distribution</h3>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          {% for b in analysis.distribution %}
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+              <strong>{{ b.label }}</strong>
+              <span class="mono" style="color:var(--muted);">{{ b.count }} student(s)</span>
+            </div>
+            <div style="height:10px;border-radius:99px;background:var(--border);overflow:hidden;">
+              <div style="height:100%;width:{{ b.width }}%;background:var(--primary);border-radius:99px;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 12px;">Department Breakdown</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Department</th><th>Students</th><th>Avg %</th><th>Highest %</th></tr></thead>
+          <tbody>
+            {% for d in analysis.dept_stats %}
+            <tr>
+              <td><strong>{{ d.department }}</strong></td>
+              <td class="mono">{{ d.count }}</td>
+              <td class="mono">{{ d.avg_pct }}%</td>
+              <td class="mono">{{ d.max_pct }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">No attempts recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px;">Per-Question Performance</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Question</th><th>Track</th><th>Difficulty</th><th>Max Pts</th><th>Attempted</th><th>Solved</th><th>Avg Score</th><th>Solve Rate</th></tr></thead>
+        <tbody>
+          {% for q in analysis.q_stats %}
+          <tr>
+            <td><strong>{{ q.title }}</strong></td>
+            <td><span class="badge {{ 'b-indigo' if q.problem_type=='SQL' else 'b-green' }}">{{ q.problem_type }}</span></td>
+            <td><span class="badge {{ 'b-green' if q.difficulty=='Easy' else ('b-red' if q.difficulty=='Hard' else 'b-amber') }}">{{ q.difficulty }}</span></td>
+            <td class="mono">{{ q.max_pts }}</td>
+            <td class="mono">{{ q.attempted }}</td>
+            <td class="mono">{{ q.solved }}</td>
+            <td class="mono">{{ q.avg_score }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="flex:1;min-width:60px;height:7px;background:var(--border);border-radius:99px;overflow:hidden;">
+                  <div style="height:100%;width:{{ q.solve_rate }}%;background:var(--accent);"></div>
+                </div>
+                <span class="mono" style="font-size:12px;">{{ q.solve_rate }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No questions attached to this exam.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="rt-leaderboard" style="display:none;">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rank</th><th>Candidate ID</th><th>Department</th><th>Score</th><th>%</th><th>Violations</th><th>Time Taken</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td class="mono"><strong>{% if a.rank==1 %}🥇 1{% elif a.rank==2 %}🥈 2{% elif a.rank==3 %}🥉 3{% else %}#{{ a.rank }}{% endif %}</strong></td>
+          <td class="mono"><strong>{{ a.display_id }}</strong></td>
+          <td>{{ a.department }} · S{{ a.semester }}</td>
+          <td class="mono"><strong>{{ a.total_score }} / {{ a.max_score }}</strong></td>
+          <td class="mono">{{ a.pct }}%</td>
+          <td><span class="badge {{ 'b-red' if a.violation_count >= exam.max_violations else ('b-amber' if a.violation_count > 0 else 'b-green') }}">{{ a.violation_count }} / {{ exam.max_violations }}</span></td>
+          <td class="mono">{{ a.duration_sec | fmt_dur }}</td>
+          <td><span class="badge {{ 'b-green' if a.status=='SUBMITTED' else ('b-indigo' if a.status=='IN_PROGRESS' else 'b-red') }}">{{ a.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">No submissions yet for this exam.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ALL RESULTS & VIOLATIONS -->
+  <section id="rt-details" style="display:none;">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Candidate ID</th><th>Dept / Sem</th><th>Status</th><th>Score</th><th>Violations</th><th>Noise Alerts</th><th>Started</th><th>Submitted</th><th>Reason / Notes</th></tr></thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td class="mono"><strong>{{ a.display_id }}</strong></td>
+          <td>{{ a.department }} · S{{ a.semester }}</td>
+          <td><span class="badge {{ 'b-green' if a.status=='SUBMITTED' else ('b-indigo' if a.status=='IN_PROGRESS' else 'b-red') }}">{{ a.status }}</span></td>
+          <td class="mono">{{ a.total_score }} / {{ a.max_score }} ({{ a.pct }}%)</td>
+          <td><span class="badge {{ 'b-red' if a.violation_count >= exam.max_violations else ('b-amber' if a.violation_count > 0 else 'b-green') }}">{{ a.violation_count }} violation(s)</span></td>
+          <td class="mono">{{ a.noise_alerts or 0 }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ a.started_at | fmt_dt }}</td>
+          <td style="font-size:12px;color:var(--muted);">{{ a.submitted_at | fmt_dt }}</td>
+          <td style="font-size:12px;max-width:240px;">{{ a.termination_reason or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px;">No attempts recorded yet for this exam.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll('[data-rt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-rt]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['analysis','leaderboard','details'].forEach((k) => {
+        document.getElementById('rt-' + k).style.display = k === btn.dataset.rt ? 'block' : 'none';
+      });
+    });
+  });
+</script>
+{% endblock %}
