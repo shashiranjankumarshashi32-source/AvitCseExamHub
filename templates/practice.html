@@ -5,7 +5,7 @@
   <div class="page-head">
     <div>
       <h1>Problems ({{ summary.total }} Challenges)</h1>
-      <p>Build your streak across <strong>{{ summary.dsa_count }} DSA (Python / Java / C / C++)</strong> and <strong>{{ summary.sql_count }} SQL</strong> challenges — unlimited reattempts, stopwatch &amp; leaderboards.</p>
+      <p>Build your streak across <strong>{{ summary.dsa_count }} DSA (Python / Java)</strong> and <strong>{{ summary.sql_count }} SQL</strong> challenges — unlimited reattempts, stopwatch &amp; leaderboards.</p>
     </div>
   </div>
 
@@ -82,7 +82,7 @@
         {% for p in problems %}
         <tr data-type="{{ p.problem_type }}" data-diff="{{ p.difficulty }}" data-topic="{{ p.topic }}" data-status="{{ 'solved' if p.solved else 'todo' }}" data-search="{{ (p.title ~ ' ' ~ p.topic) | lower }}">
           <td>{% if p.solved %}<span class="badge b-green">✓ Solved</span>{% elif p.tries > 0 %}<span class="badge b-amber">Attempted</span>{% else %}<span class="badge b-gray">Todo</span>{% endif %}</td>
-          <td><span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ 'SQL' if p.problem_type=='SQL' else 'DSA' }}</span></td>
+          <td><span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ 'SQL' if p.problem_type=='SQL' else 'PY / JAVA' }}</span></td>
           <td><strong>{{ p.title }}</strong>{% if p.tries > 0 %}<div style="font-size:11px;color:var(--muted);">{{ p.tries }} submission{{ '' if p.tries==1 else 's' }}</div>{% endif %}</td>
           <td style="color:var(--muted);">{{ p.topic }}</td>
           <td><span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span></td>

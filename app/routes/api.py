@@ -771,7 +771,7 @@ def quick_build_exam():
 
     has_dsa = any(p["problem_type"] == "DSA" for p in probs)
     has_sql = any(p["problem_type"] == "SQL" for p in probs)
-    langs = (["python", "java", "c", "cpp"] if has_dsa else []) + (["sql"] if has_sql else [])
+    langs = (["python", "java"] if has_dsa else []) + (["sql"] if has_sql else [])
     total_pts = sum(int(p["points"]) for p in probs)
     title = str(d.get("title") or "").strip() or f"College {'DSA + SQL' if has_dsa and has_sql else ('SQL' if has_sql else 'Python/Java DSA')} Test ({len(probs)} Qs)"
     duration = max(10, min(240, int(d.get("duration_minutes") or max(30, len(probs) * 15))))
@@ -1033,36 +1033,6 @@ def reject_faculty_account(user_id: str):
     _audit(db, "FACULTY_REJECTED", "INFO", user=adm, details=f"Rejected faculty account {tlabel}")
     db.commit()
     return jsonify({"ok": True})
-
-
-@api_bp.get("/admin/users/export-csv")
-@api_admin_required
-def admin_export_users_csv():
-    db = get_db()
-    adm = current_user()
-    role_f = (request.args.get("role") or "").upper().strip()
-    stat_f = (request.args.get("status") or "").upper().strip()
-    where, params = [], []
-    if role_f:
-        where.append("role=?")
-        params.append(role_f)
-    if stat_f:
-        where.append("account_status=?")
-        params.append(stat_f)
-    sql = "SELECT id, name, email, mobile, role, roll_no, department, year, section, semester, account_status, created_at FROM users"
-    if where:
-        sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY CASE role WHEN 'ADMIN' THEN 0 WHEN 'FACULTY' THEN 1 ELSE 2 END, created_at DESC"
-    rows = db.execute(sql, params).fetchall()
-    _audit(db, "USERS_EXPORTED", "INFO", user=adm, details=f"Exported {len(rows)} user(s) to CSV")
-    db.commit()
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["ID", "Name", "Role", "Status", "Department", "Year", "Section", "Semester", "Email", "Mobile", "Joined"])
-    for r in rows:
-        uid_lbl = "ADMIN" if r["role"] == "ADMIN" else (r["roll_no"] or actor_label_for_user(r["id"], r["role"], r["department"]))
-        w.writerow([uid_lbl, r["name"], r["role"], r["account_status"], r["department"], r["year"] or "", r["section"] or "", r["semester"], r["email"], r["mobile"], r["created_at"]])
-    return Response(buf.getvalue(), mimetype="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="avitcse-users.csv"'})
 
 
 @api_bp.get("/admin/users/<user_id>/details")

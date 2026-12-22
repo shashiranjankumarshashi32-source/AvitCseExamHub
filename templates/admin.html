@@ -178,19 +178,13 @@
 
   <!-- ALL USERS -->
   <section id="at-users" style="display:none;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <select class="select" id="usr-role-filter" style="width:150px;">
-          <option value="">All Roles</option><option value="ADMIN">Admin</option><option value="FACULTY">Faculty</option><option value="STUDENT">Student</option>
-        </select>
-        <select class="select" id="usr-stat-filter" style="width:150px;">
-          <option value="">All Status</option><option value="ACTIVE">ACTIVE</option><option value="PENDING">PENDING</option><option value="REJECTED">REJECTED</option>
-        </select>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-outline btn-sm" onclick="location.reload()">↻ Refresh</button>
-        <button type="button" class="btn btn-success btn-sm" onclick="exportUsersCsv()">⬇ Export CSV</button>
-      </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <select class="select" id="usr-role-filter" style="width:150px;">
+        <option value="">All Roles</option><option value="ADMIN">Admin</option><option value="FACULTY">Faculty</option><option value="STUDENT">Student</option>
+      </select>
+      <select class="select" id="usr-stat-filter" style="width:150px;">
+        <option value="">All Status</option><option value="ACTIVE">ACTIVE</option><option value="PENDING">PENDING</option><option value="REJECTED">REJECTED</option>
+      </select>
     </div>
     <div class="table-wrap"><table>
       <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Status</th><th>Department</th><th>Semester</th><th>Joined</th><th style="text-align:right;">Manage</th></tr></thead>
@@ -341,12 +335,6 @@
     tr.style.display = ((!rf.value || tr.dataset.role === rf.value) && (!sf.value || tr.dataset.status === sf.value)) ? '' : 'none';
   });
   rf.addEventListener('change', filterUsers); sf.addEventListener('change', filterUsers);
-  window.exportUsersCsv = () => {
-    const p = new URLSearchParams();
-    if (rf.value) p.set('role', rf.value);
-    if (sf.value) p.set('status', sf.value);
-    window.location.href = '/api/admin/users/export-csv?' + p.toString();
-  };
 
   const fmtSec = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
   window.viewUser = async (uid) => {

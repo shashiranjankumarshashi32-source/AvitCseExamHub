@@ -49,13 +49,9 @@ def get_available_languages() -> list[dict[str, Any]]:
     has_py = _cmd_exists("python", ["--version"]) or _cmd_exists("python3", ["--version"])
     py_cmd = "python" if _cmd_exists("python", ["--version"]) else "python3"
     has_java = _cmd_exists("javac", ["-version"]) and _cmd_exists("java", ["-version"])
-    has_c = _cmd_exists("gcc", ["--version"])
-    has_cpp = _cmd_exists("g++", ["--version"])
     _LANG_CACHE = [
         {"id": "python", "label": "Python 3", "available": has_py, "cmd": py_cmd, "kind": "DSA"},
         {"id": "java", "label": "Java (JDK)", "available": has_java, "cmd": "java", "kind": "DSA"},
-        {"id": "c", "label": "C (GCC)", "available": has_c, "cmd": "gcc", "kind": "DSA"},
-        {"id": "cpp", "label": "C++ (G++)", "available": has_cpp, "cmd": "g++", "kind": "DSA"},
         {"id": "sql", "label": "SQL (SQLite)", "available": True, "cmd": "sqlite", "kind": "SQL"},
     ]
     return _LANG_CACHE
@@ -140,23 +136,6 @@ def auto_generate_starter(problem_type: str = "DSA", title: str = "", topic: str
             "        \n"
             "    }\n"
             "}\n"
-        ),
-        "c": (
-            "#include <stdio.h>\n\n"
-            "int main() {\n"
-            "    \n"
-            "    return 0;\n"
-            "}\n"
-        ),
-        "cpp": (
-            "#include <iostream>\n"
-            "using namespace std;\n\n"
-            "class Solution {\n"
-            "public:\n"
-            "    void solve() {\n"
-            "        \n"
-            "    }\n"
-            "};\n"
         ),
     }
 
@@ -411,42 +390,6 @@ def execute_against_cases(
                         "results": [],
                     }
                 cmd = ["java", "-Xmx128m", "-cp", work_dir, "Main"]
-            elif language in ("c", "cpp"):
-                is_cpp = language == "cpp"
-                src_text = code
-                if is_cpp and re.search(r"\bclass\s+Solution\b", src_text) and not re.search(r"\bint\s+main\s*\(", src_text):
-                    src_text = src_text.rstrip() + "\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    Solution().solve();\n    return 0;\n}\n"
-                ext = "cpp" if is_cpp else "c"
-                src = os.path.join(work_dir, f"main.{ext}")
-                exe = os.path.join(work_dir, "main.exe" if os.name == "nt" else "main")
-                with open(src, "w", encoding="utf-8") as f:
-                    f.write(src_text)
-                comp_cmd = (["g++", "-O2", "-std=c++17", src, "-o", exe] if is_cpp else ["gcc", "-O2", src, "-o", exe, "-lm"])
-                try:
-                    comp = subprocess.run(comp_cmd, cwd=work_dir, env=env, capture_output=True, text=True, timeout=COMPILE_TIMEOUT_SEC)
-                    if comp.returncode != 0:
-                        return {
-                            "overallStatus": "COMPILE_ERROR",
-                            "compileError": (comp.stderr or comp.stdout or f"{language.upper()} compilation failed.")[:4000],
-                            "passedCount": 0,
-                            "totalCount": len(test_cases),
-                            "score": 0,
-                            "maxScore": max_score,
-                            "totalTimeMs": 0,
-                            "results": [],
-                        }
-                except subprocess.TimeoutExpired:
-                    return {
-                        "overallStatus": "COMPILE_ERROR",
-                        "compileError": "Compilation timed out.",
-                        "passedCount": 0,
-                        "totalCount": len(test_cases),
-                        "score": 0,
-                        "maxScore": max_score,
-                        "totalTimeMs": 0,
-                        "results": [],
-                    }
-                cmd = [exe]
             else:
                 return {"overallStatus": "UNSUPPORTED_LANGUAGE", "compileError": "Unsupported language.", "passedCount": 0, "totalCount": len(test_cases), "score": 0, "maxScore": max_score, "totalTimeMs": 0, "results": []}
 

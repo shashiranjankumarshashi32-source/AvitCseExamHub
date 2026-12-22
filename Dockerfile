@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
-# Install OpenJDK (Java) + GCC/G++ (C & C++) for code execution
-RUN apt-get update && apt-get install -y --no-install-recommends default-jdk gcc g++ && rm -rf /var/lib/apt/lists/*
+# Install OpenJDK for Java (javac + java) code execution
+RUN apt-get update && apt-get install -y --no-install-recommends default-jdk && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
