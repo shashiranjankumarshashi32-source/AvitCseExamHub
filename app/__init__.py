@@ -5,7 +5,10 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, redirect, request, url_for, session
+
+load_dotenv()
 
 from .db import get_db, init_db, close_db
 from .seed import seed_database
