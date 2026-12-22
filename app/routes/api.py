@@ -1035,6 +1035,108 @@ def reject_faculty_account(user_id: str):
     return jsonify({"ok": True})
 
 
+@api_bp.get("/admin/users/<user_id>/details")
+@api_admin_required
+def admin_user_details(user_id: str):
+    db = get_db()
+    u = db.execute(
+        "SELECT id, name, email, role, roll_no, mobile, department, semester, year, section, account_status, created_at FROM users WHERE id=?",
+        (user_id,),
+    ).fetchone()
+    if not u:
+        return jsonify({"error": "User not found."}), 404
+    profile = dict(u)
+    profile["display_id"] = actor_label_for_user(u["id"], u["role"], u["department"], u["roll_no"], u["name"])
+
+    # Solved problems (distinct ACCEPTED)
+    solved_rows = db.execute(
+        """SELECT p.id AS problem_id, p.title, p.difficulty, p.problem_type, s.language,
+                  MIN(CASE WHEN s.time_taken_sec > 0 THEN s.time_taken_sec ELSE 999999 END) AS best_time_sec,
+                  MAX(s.created_at) AS last_submitted_at
+           FROM submissions s JOIN problems p ON p.id=s.problem_id
+           WHERE s.user_id=? AND s.status='ACCEPTED'
+           GROUP BY p.id, p.title, p.difficulty, p.problem_type, s.language
+           ORDER BY last_submitted_at DESC""",
+        (user_id,),
+    ).fetchall()
+    solved_problems = []
+    for r in solved_rows:
+        d = dict(r)
+        if d["best_time_sec"] >= 999999:
+            d["best_time_sec"] = 0
+        solved_problems.append(d)
+
+    # Leaderboard ranks for each distinct solved problem
+    distinct_pids = list(dict.fromkeys(r["problem_id"] for r in solved_problems))
+    leaderboard_ranks = []
+    for pid in distinct_pids:
+        all_acc = db.execute(
+            """SELECT s.user_id, s.language, s.time_taken_sec, s.execution_ms, s.created_at
+               FROM submissions s
+               WHERE s.problem_id=? AND s.status='ACCEPTED'
+               ORDER BY s.created_at DESC""",
+            (pid,),
+        ).fetchall()
+        latest = {}
+        for ar in all_acc:
+            if ar["user_id"] not in latest:
+                latest[ar["user_id"]] = dict(ar)
+        ranked = sorted(
+            latest.values(),
+            key=lambda x: (x["time_taken_sec"] if (x["time_taken_sec"] or 0) > 0 else 999999, x["execution_ms"] or 0, x["created_at"] or ""),
+        )
+        for idx, entry in enumerate(ranked):
+            if entry["user_id"] == user_id:
+                ptitle = next((sp["title"] for sp in solved_problems if sp["problem_id"] == pid), pid)
+                leaderboard_ranks.append({
+                    "problem_id": pid,
+                    "title": ptitle,
+                    "rank": idx + 1,
+                    "total_solvers": len(ranked),
+                    "language": entry["language"],
+                    "time_taken_sec": entry["time_taken_sec"] or 0,
+                })
+                break
+
+    # Exam attempts
+    exam_attempts = [
+        dict(r) for r in db.execute(
+            """SELECT a.id, e.title AS exam_title, a.status, a.total_score, a.max_score,
+                      a.violation_count, a.started_at, a.submitted_at
+               FROM attempts a JOIN exams e ON e.id=a.exam_id
+               WHERE a.user_id=? ORDER BY a.started_at DESC""",
+            (user_id,),
+        ).fetchall()
+    ]
+
+    # Activities & actions from audit_logs
+    activities = [
+        dict(r) for r in db.execute(
+            """SELECT event_type, status, details, ip_address, user_agent, created_at
+               FROM audit_logs WHERE user_id=? ORDER BY created_at DESC LIMIT 100""",
+            (user_id,),
+        ).fetchall()
+    ]
+
+    total_subs = db.execute("SELECT COUNT(*) FROM submissions WHERE user_id=?", (user_id,)).fetchone()[0]
+    total_viols = sum(int(a["violation_count"] or 0) for a in exam_attempts)
+    stats = {
+        "problems_solved": len(distinct_pids),
+        "total_submissions": total_subs,
+        "exams_attempted": len(exam_attempts),
+        "total_violations": total_viols,
+        "top10_ranks": sum(1 for lr in leaderboard_ranks if lr["rank"] <= 10),
+    }
+    return jsonify({
+        "profile": profile,
+        "stats": stats,
+        "solved_problems": solved_problems,
+        "leaderboard_ranks": leaderboard_ranks,
+        "exam_attempts": exam_attempts,
+        "activities": activities,
+    })
+
+
 @api_bp.post("/admin/users/<user_id>/status")
 @api_admin_required
 def admin_update_user_status(user_id: str):

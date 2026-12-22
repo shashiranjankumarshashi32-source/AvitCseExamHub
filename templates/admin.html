@@ -198,6 +198,7 @@
           <td>{{ u.semester }}</td>
           <td style="font-size:12px;color:var(--muted);">{{ u.created_at | fmt_dt }}</td>
           <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="viewUser('{{ u.id }}')">👁 View</button>
             {% if u.role != 'ADMIN' %}
               {% if u.account_status != 'ACTIVE' %}<button class="btn btn-success btn-sm" onclick="setUserStatus('{{ u.id }}','ACTIVE')">Activate</button>{% endif %}
               {% if u.account_status != 'REJECTED' %}<button class="btn btn-outline btn-sm" onclick="setUserStatus('{{ u.id }}','REJECTED')">Suspend</button>{% endif %}
@@ -231,6 +232,7 @@
     </table></div>
   </section>
 </main>
+<div id="user-modal-root"></div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -332,6 +334,65 @@
     tr.style.display = ((!rf.value || tr.dataset.role === rf.value) && (!sf.value || tr.dataset.status === sf.value)) ? '' : 'none';
   });
   rf.addEventListener('change', filterUsers); sf.addEventListener('change', filterUsers);
+
+  const fmtSec = (s) => { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
+  window.viewUser = async (uid) => {
+    const root = document.getElementById('user-modal-root');
+    root.innerHTML = `<div class="modal-bg" onclick="if(event.target===this)this.remove()"><div class="modal-box" style="max-width:860px;max-height:88vh;overflow:auto;"><div style="padding:24px;text-align:center;color:var(--muted);">Loading user profile &amp; activities…</div></div></div>`;
+    const res = await fetch(`/api/admin/users/${uid}/details`);
+    if (!res.ok) { root.innerHTML = ''; return pyToast('Failed to load user details', 'err'); }
+    const d = await res.json();
+    const p = d.profile, st = d.stats;
+    const solvedHtml = d.solved_problems.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Problem</th><th>Track</th><th>Difficulty</th><th>Lang</th><th>Best Time</th><th>Last Solved</th></tr></thead><tbody>${d.solved_problems.map((x) => `<tr><td><strong>${esc(x.title)}</strong></td><td>${esc(x.problem_type)}</td><td>${esc(x.difficulty)}</td><td>${esc(x.language.toUpperCase())}</td><td class="mono">${x.best_time_sec ? fmtSec(x.best_time_sec) : '—'}</td><td style="font-size:12px;color:var(--muted);">${esc(fmtDt(x.last_submitted_at))}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div style="padding:18px;color:var(--muted);text-align:center;">No problems solved yet.</div>';
+    const lbHtml = d.leaderboard_ranks.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Problem</th><th>Rank</th><th>Lang</th><th>Solve Time</th></tr></thead><tbody>${d.leaderboard_ranks.map((x) => `<tr><td><strong>${esc(x.title)}</strong></td><td class="mono"><strong>#${x.rank}</strong> / ${x.total_solvers}</td><td>${esc(x.language.toUpperCase())}</td><td class="mono">${x.time_taken_sec ? fmtSec(x.time_taken_sec) : '—'}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div style="padding:18px;color:var(--muted);text-align:center;">No leaderboard rankings yet.</div>';
+    const examHtml = d.exam_attempts.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Exam</th><th>Status</th><th>Score</th><th>Violations</th><th>Started</th></tr></thead><tbody>${d.exam_attempts.map((x) => `<tr><td><strong>${esc(x.exam_title)}</strong></td><td><span class="badge ${x.status==='SUBMITTED'?'b-green':'b-amber'}">${esc(x.status)}</span></td><td class="mono">${x.total_score}/${x.max_score}</td><td class="mono">${x.violation_count}</td><td style="font-size:12px;color:var(--muted);">${esc(fmtDt(x.started_at))}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div style="padding:18px;color:var(--muted);text-align:center;">No tests attempted yet.</div>';
+    const actHtml = d.activities.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Action</th><th>Status</th><th>Details</th><th>IP</th></tr></thead><tbody>${d.activities.map((x) => `<tr><td style="font-size:12px;color:var(--muted);white-space:nowrap;">${esc(fmtDt(x.created_at))}</td><td class="mono" style="font-size:12px;">${esc(x.event_type)}</td><td><span class="badge ${statBadge(x.status)}">${esc(x.status)}</span></td><td style="font-size:12px;">${esc(x.details)}</td><td class="mono" style="font-size:12px;">${esc(x.ip_address || '—')}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div style="padding:18px;color:var(--muted);text-align:center;">No recorded activities yet.</div>';
+
+    root.innerHTML = `
+      <div class="modal-bg" onclick="if(event.target===this)this.remove()">
+        <div class="modal-box" style="max-width:860px;max-height:88vh;overflow:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;">
+            <div>
+              <h3 style="margin:0 0 4px;">${esc(p.name)} <span class="badge ${roleBadge(p.role)}">${esc(p.role)}</span> <span class="badge b-green">${esc(p.account_status)}</span></h3>
+              <div style="font-size:12.5px;color:var(--muted);">ID: <strong class="mono">${esc(p.roll_no || p.display_id)}</strong> · ${esc(p.email)}${p.mobile ? ` · ${esc(p.mobile)}` : ''} · Dept: ${esc(p.department)}${p.role==='STUDENT' ? ` · Yr ${esc(p.year || '—')} Sec ${esc(p.section || '—')} Sem ${esc(p.semester)}` : ''}</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('user-modal-root').innerHTML=''">✕</button>
+          </div>
+          <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi"><span>Problems Solved</span><strong>${st.problems_solved}</strong></div>
+            <div class="kpi"><span>Submissions</span><strong>${st.total_submissions}</strong></div>
+            <div class="kpi"><span>Top 10 Ranks</span><strong style="color:var(--primary);">${st.top10_ranks}</strong></div>
+            <div class="kpi"><span>Tests Attempted</span><strong>${st.exams_attempted}</strong></div>
+            <div class="kpi"><span>Violations</span><strong style="color:${st.total_violations ? 'var(--danger)' : 'var(--accent)'};">${st.total_violations}</strong></div>
+          </div>
+          <div class="subtabs" style="margin-bottom:12px;">
+            <button type="button" class="subtab active" data-ut="act">🛡 Activities (${d.activities.length})</button>
+            <button type="button" class="subtab" data-ut="sol">✅ Solved (${d.solved_problems.length})</button>
+            <button type="button" class="subtab" data-ut="lb">🏆 Leaderboard (${d.leaderboard_ranks.length})</button>
+            <button type="button" class="subtab" data-ut="ex">📝 Tests (${d.exam_attempts.length})</button>
+          </div>
+          <div id="ut-act">${actHtml}</div>
+          <div id="ut-sol" style="display:none;">${solvedHtml}</div>
+          <div id="ut-lb" style="display:none;">${lbHtml}</div>
+          <div id="ut-ex" style="display:none;">${examHtml}</div>
+        </div>
+      </div>`;
+    root.querySelectorAll('[data-ut]').forEach((b) => {
+      b.addEventListener('click', () => {
+        root.querySelectorAll('[data-ut]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        ['act','sol','lb','ex'].forEach((k) => { root.querySelector('#ut-' + k).style.display = k === b.dataset.ut ? 'block' : 'none'; });
+      });
+    });
+  };
 
   // Bottom-right live notification toast for pending approval requests (auto-dismisses in 2s with blue progress bar)
   let lastNotifCount = -1, notifTimer = null;
