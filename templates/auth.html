@@ -48,16 +48,21 @@
           </div>
         </div>
         <button class="btn btn-primary" type="submit" style="width:100%;padding:11px;font-weight:600;">Sign In →</button>
-        <div style="margin-top:14px;text-align:center;font-size:11.5px;color:var(--muted);">
-          New students &amp; faculty require account approval before signing in.
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+          <button type="button" onclick="openForgotModal()" style="background:none;border:0;color:var(--primary);font-size:12.5px;font-weight:600;cursor:pointer;padding:0;">Forgot Password?</button>
+          <span style="font-size:11.5px;color:var(--muted);">Approval required for new accounts</span>
         </div>
       </form>
 
       <form id="form-student" style="display:none;">
         <div class="field"><label>Full Name *</label><input class="input" name="name" required /></div>
-        <div class="grid-3">
+        <div class="grid-2">
           <div class="field"><label>Registration No *</label><input class="input mono" name="reg_no" placeholder="REG2026009" required /></div>
-          <div class="field"><label>Department *</label><select class="select" name="department"><option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>EEE</option><option>ME</option><option>CE</option></select></div>
+          <div class="field"><label>Year *</label><select class="select" name="year"><option value="1">1st Year</option><option value="2" selected>2nd Year</option><option value="3">3rd Year</option><option value="4">4th Year</option></select></div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Branch *</label><select class="select" name="branch"><option>CSE</option><option>IT</option><option>AIML</option><option>ECE</option><option>EEE</option><option>ME</option><option>CE</option></select></div>
+          <div class="field"><label>Section *</label><select class="select" name="section"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select></div>
           <div class="field"><label>Semester *</label><select class="select" name="semester">{% for s in range(1,9) %}<option value="{{ s }}" {{ 'selected' if s==4 }}>Sem {{ s }}</option>{% endfor %}</select></div>
         </div>
         <div class="grid-2">
@@ -127,5 +132,59 @@
   document.getElementById('form-login').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/login'); });
   document.getElementById('form-student').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/register-student'); });
   document.getElementById('form-faculty').addEventListener('submit', (e) => { e.preventDefault(); postForm(e.target, '/api/auth/register-faculty'); });
+
+  window.openForgotModal = () => {
+    const m = document.createElement('div');
+    m.id = 'forgot-modal';
+    m.className = 'modal-bg';
+    m.onclick = (e) => { if (e.target === m) m.remove(); };
+    m.innerHTML = `
+      <div class="modal-box" style="max-width:420px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">Reset Password</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('forgot-modal').remove()">✕</button>
+        </div>
+        <div id="fp-msg" style="display:none;padding:9px 11px;border-radius:8px;font-size:12.5px;margin-bottom:10px;"></div>
+        <form id="fp-req-form">
+          <div class="field"><label>Registered Email ID *</label><input class="input" type="email" name="email" placeholder="you@avit.ac.in" required /></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Send 6-Digit OTP</button>
+        </form>
+        <form id="fp-reset-form" style="display:none;margin-top:10px;">
+          <div class="field"><label>6-Digit OTP *</label><input class="input mono" name="otp" maxlength="6" placeholder="123456" required /></div>
+          <div class="field"><label>New Password *</label><input class="input" type="password" name="new_password" minlength="6" required /></div>
+          <div class="field"><label>Confirm Password *</label><input class="input" type="password" name="confirm_password" minlength="6" required /></div>
+          <button class="btn btn-success" type="submit" style="width:100%;">Update Password</button>
+        </form>
+      </div>`;
+    document.body.appendChild(m);
+    let fpEmail = '';
+    const msg = m.querySelector('#fp-msg');
+    const showFp = (text, ok) => {
+      msg.style.display = 'block';
+      msg.style.background = ok ? 'var(--accent-soft)' : 'var(--danger-soft)';
+      msg.style.color = ok ? 'var(--accent)' : 'var(--danger)';
+      msg.textContent = text;
+    };
+    m.querySelector('#fp-req-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      fpEmail = e.target.email.value.trim();
+      const res = await fetch('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: fpEmail }) });
+      const d = await res.json();
+      if (!res.ok) return showFp(d.error || 'Failed to send OTP', false);
+      showFp(d.message, true);
+      m.querySelector('#fp-req-form').style.display = 'none';
+      m.querySelector('#fp-reset-form').style.display = 'block';
+    });
+    m.querySelector('#fp-reset-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      body.email = fpEmail;
+      const res = await fetch('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const d = await res.json();
+      if (!res.ok) return showFp(d.error || 'Reset failed', false);
+      showFp(d.message, true);
+      setTimeout(() => m.remove(), 1200);
+    });
+  };
 </script>
 {% endblock %}

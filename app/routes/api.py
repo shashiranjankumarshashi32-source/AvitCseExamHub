@@ -11,6 +11,7 @@ from flask import Blueprint, Response, jsonify, request, session
 
 from ..auth import api_admin_required, api_faculty_required, api_login_required, current_user, hash_password, verify_password
 from ..db import actor_label_for_user, anon_label, get_db, log_audit, new_id, now_iso
+from ..mailer import send_approval_email, send_password_reset_otp, send_welcome_email
 from ..plagiarism import compute_similarity_pairs
 from ..paper_parser import parse_plain_text_paper, parse_uploaded_paper
 from ..runner import auto_generate_starter, execute_against_cases, get_available_languages, get_runner_stats
@@ -240,10 +241,12 @@ def register_student():
     d = request.get_json(silent=True) or {}
     name = str(d.get("name") or "").strip()
     reg_no = str(d.get("reg_no") or "").strip().upper()
+    dept = str(d.get("branch") or d.get("department") or "CSE").strip().upper()
+    year = str(d.get("year") or "2").strip()
+    section = str(d.get("section") or "A").strip().upper()
+    sem = str(d.get("semester") or "4").strip()
     email = str(d.get("email") or "").strip().lower()
     mobile = str(d.get("mobile") or "").strip()
-    dept = str(d.get("department") or "CSE").strip().upper()
-    sem = str(d.get("semester") or "4").strip()
     pw = str(d.get("password") or "")
     cpw = str(d.get("confirm_password") or "")
     if len(name) < 2:
@@ -263,16 +266,17 @@ def register_student():
         return jsonify({"error": "Email already registered."}), 409
     uid = new_id("usr")
     db.execute(
-        """INSERT INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
-           VALUES (?, ?, ?, ?, 'STUDENT', ?, ?, ?, ?, 'PENDING', ?)""",
-        (uid, name, email, hash_password(pw), reg_no, mobile, dept, sem, now_iso()),
+        """INSERT INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, year, section, account_status, created_at)
+           VALUES (?, ?, ?, ?, 'STUDENT', ?, ?, ?, ?, ?, ?, 'PENDING', ?)""",
+        (uid, name, email, hash_password(pw), reg_no, mobile, dept, sem, year, section, now_iso()),
     )
-    _audit(db, "STUDENT_SIGNUP", "INFO", user={"id": uid, "role": "STUDENT", "department": dept}, details=f"Student registration submitted (Sem {sem}) — awaiting faculty approval")
+    _audit(db, "STUDENT_SIGNUP", "INFO", user={"id": uid, "role": "STUDENT", "department": dept, "roll_no": reg_no, "name": name}, details=f"Student registration submitted (Year {year}, {dept}-{section}, Sem {sem}) — awaiting faculty approval")
     db.commit()
+    send_welcome_email(email, name, "STUDENT", reg_no)
     return jsonify({
         "ok": True,
         "pending": True,
-        "message": "Student registration submitted! A Faculty member must approve your account before you can sign in.",
+        "message": "Student registration submitted! A welcome email has been sent, and a Faculty member must approve your account before you can sign in.",
     }), 201
 
 
@@ -309,13 +313,71 @@ def register_faculty():
            VALUES (?, ?, ?, ?, 'FACULTY', ?, ?, ?, '-', 'PENDING', ?)""",
         (uid, name, email, hash_password(pw), fac_id_code, mobile, dept, now_iso()),
     )
-    _audit(db, "FACULTY_SIGNUP", "INFO", user={"id": uid, "role": "FACULTY", "department": dept, "roll_no": fac_id_code}, details="Requested Faculty/Staff account approval")
+    _audit(db, "FACULTY_SIGNUP", "INFO", user={"id": uid, "role": "FACULTY", "department": dept, "roll_no": fac_id_code, "name": name}, details="Requested Faculty/Staff account approval")
     db.commit()
+    send_welcome_email(email, name, "FACULTY", fac_id_code)
     return jsonify({
         "ok": True,
         "pending": True,
-        "message": "Faculty/Staff registration submitted! An existing administrator must approve your account before you can sign in.",
+        "message": "Faculty/Staff registration submitted! A welcome email has been sent, and the Master Administrator must approve your account before you can sign in.",
     }), 201
+
+
+@api_bp.post("/auth/forgot-password")
+def forgot_password():
+    import random
+    d = request.get_json(silent=True) or {}
+    email = str(d.get("email") or "").strip().lower()
+    if not email:
+        return jsonify({"error": "Please enter your registered Email ID."}), 400
+    db = get_db()
+    u = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE email=?", (email,)).fetchone()
+    if not u:
+        return jsonify({"error": "No account found with that Email ID."}), 404
+    otp = f"{random.randint(100000, 999999)}"
+    exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
+    db.execute("UPDATE password_resets SET used=1 WHERE user_id=? AND used=0", (u["id"],))
+    db.execute(
+        "INSERT INTO password_resets (id, user_id, email, otp_code, expires_at, used, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+        (new_id("rst"), u["id"], u["email"], otp, exp, now_iso()),
+    )
+    _audit(db, "PASSWORD_RESET_REQUESTED", "INFO", user=u, details="Requested password reset OTP")
+    db.commit()
+    send_password_reset_otp(u["email"], u["name"], otp)
+    return jsonify({"ok": True, "message": "A 6-digit OTP has been sent to your registered email (valid for 15 minutes)."})
+
+
+@api_bp.post("/auth/reset-password")
+def reset_password():
+    d = request.get_json(silent=True) or {}
+    email = str(d.get("email") or "").strip().lower()
+    otp = str(d.get("otp") or "").strip()
+    pw = str(d.get("new_password") or "")
+    cpw = str(d.get("confirm_password") or "")
+    if not email or not otp:
+        return jsonify({"error": "Email and 6-digit OTP are required."}), 400
+    if len(pw) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
+    if pw != cpw:
+        return jsonify({"error": "Passwords do not match."}), 400
+    db = get_db()
+    u = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE email=?", (email,)).fetchone()
+    if not u:
+        return jsonify({"error": "Account not found."}), 404
+    row = db.execute(
+        "SELECT * FROM password_resets WHERE user_id=? AND otp_code=? AND used=0 ORDER BY created_at DESC LIMIT 1",
+        (u["id"], otp),
+    ).fetchone()
+    if not row:
+        return jsonify({"error": "Invalid or already used OTP."}), 400
+    exp = datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00"))
+    if datetime.now(timezone.utc) > exp:
+        return jsonify({"error": "OTP has expired. Please request a new one."}), 400
+    db.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(pw), u["id"]))
+    db.execute("UPDATE password_resets SET used=1 WHERE id=?", (row["id"],))
+    _audit(db, "PASSWORD_RESET_COMPLETED", "SUCCESS", user=u, details="Password updated via OTP reset")
+    db.commit()
+    return jsonify({"ok": True, "message": "Password reset successfully! You can now sign in."})
 
 
 @api_bp.post("/auth/logout")
@@ -915,12 +977,13 @@ def monitor_json(exam_id: str):
 def approve_student_account(user_id: str):
     db = get_db()
     actor = current_user()
-    target = db.execute("SELECT id, role, department FROM users WHERE id=? AND role='STUDENT'", (user_id,)).fetchone()
+    target = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE id=? AND role='STUDENT'", (user_id,)).fetchone()
     if not target:
         return jsonify({"error": "Student account not found."}), 404
     db.execute("UPDATE users SET account_status='ACTIVE' WHERE id=? AND role='STUDENT'", (user_id,))
-    _audit(db, "STUDENT_APPROVED", "SUCCESS", user=actor, details=f"Approved student {actor_label_for_user(target['id'], target['role'], target['department'])}")
+    _audit(db, "STUDENT_APPROVED", "SUCCESS", user=actor, details=f"Approved student {actor_label_for_user(target['id'], target['role'], target['department'], target['roll_no'], target['name'])}")
     db.commit()
+    send_approval_email(target["email"], target["name"], "STUDENT", target["roll_no"] or target["id"])
     return jsonify({"ok": True})
 
 
@@ -945,13 +1008,14 @@ def reject_student_account(user_id: str):
 def approve_faculty_account(user_id: str):
     db = get_db()
     adm = current_user()
-    target = db.execute("SELECT id, role, department FROM users WHERE id=? AND role='FACULTY'", (user_id,)).fetchone()
+    target = db.execute("SELECT id, name, email, role, department, roll_no FROM users WHERE id=? AND role='FACULTY'", (user_id,)).fetchone()
     if not target:
         return jsonify({"error": "Faculty account not found."}), 404
     db.execute("UPDATE users SET account_status='ACTIVE' WHERE id=? AND role='FACULTY'", (user_id,))
-    tlabel = actor_label_for_user(target["id"], target["role"], target["department"])
+    tlabel = actor_label_for_user(target["id"], target["role"], target["department"], target["roll_no"], target["name"])
     _audit(db, "FACULTY_APPROVED", "SUCCESS", user=adm, details=f"Approved faculty account {tlabel}")
     db.commit()
+    send_approval_email(target["email"], target["name"], "FACULTY", target["roll_no"] or target["id"])
     return jsonify({"ok": True})
 
 

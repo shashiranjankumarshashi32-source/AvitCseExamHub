@@ -193,6 +193,8 @@ def init_db() -> None:
             mobile TEXT DEFAULT '',
             department TEXT DEFAULT 'CSE',
             semester TEXT DEFAULT '4',
+            year TEXT DEFAULT '2',
+            section TEXT DEFAULT 'A',
             account_status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (account_status IN ('ACTIVE', 'PENDING', 'REJECTED')),
             created_at TEXT NOT NULL
         );
@@ -375,6 +377,16 @@ def init_db() -> None:
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            otp_code TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_users_role_dept ON users(role, department);
         CREATE INDEX IF NOT EXISTS idx_exams_status_sched ON exams(status, start_at, end_at);
         CREATE INDEX IF NOT EXISTS idx_attempts_exam ON attempts(exam_id);
@@ -397,6 +409,8 @@ def init_db() -> None:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
         add_col("users", "account_status", "TEXT NOT NULL DEFAULT 'ACTIVE'")
+        add_col("users", "year", "TEXT DEFAULT '2'")
+        add_col("users", "section", "TEXT DEFAULT 'A'")
         add_col("exams", "target_dept", "TEXT NOT NULL DEFAULT 'ALL'")
         add_col("exams", "target_semester", "TEXT NOT NULL DEFAULT 'ALL'")
 
@@ -424,7 +438,17 @@ def init_db() -> None:
                 SELECT id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at FROM users;
                 DROP TABLE users;
                 ALTER TABLE users_new RENAME TO users;
-                CREATE INDEX IF NOT EXISTS idx_users_role_dept ON users(role, department);
+                CREATE TABLE IF NOT EXISTS password_resets (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            otp_code TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_users_role_dept ON users(role, department);
                 """
             )
             db.execute("PRAGMA foreign_keys = ON;")
