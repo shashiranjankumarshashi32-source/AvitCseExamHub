@@ -2,68 +2,71 @@
 {% set hide_nav = True %}
 {% block title %}Sign In — AvitCseExamHub{% endblock %}
 {% block content %}
-<div class="auth-wrap">
-  <section class="auth-side" style="background:linear-gradient(155deg,rgba(10,17,40,0.86) 0%,rgba(30,27,75,0.72) 48%,rgba(15,23,42,0.92) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:44px 48px;">
-    <div class="brand" style="gap:16px;align-items:center;">
-      <div style="background:#fff;padding:0;border-radius:14px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,0.35);display:inline-flex;align-items:center;">
-        <img src="{{ url_for('static', filename='img/avit-logo.png') }}" alt="AvitCseExamHub" style="height:76px;width:auto;display:block;object-fit:cover;" />
+<div style="min-height:100vh;width:100%;background:linear-gradient(115deg,rgba(4,12,36,0.92) 0%,rgba(9,24,62,0.82) 48%,rgba(6,16,44,0.88) 100%),url('{{ url_for('static', filename='img/campus-hero.jpg') }}') center/cover no-repeat fixed;display:flex;align-items:center;justify-content:center;padding:32px 24px;color:#f8fafc;">
+  <div style="width:100%;max-width:1240px;display:grid;grid-template-columns:1.18fr 0.82fr;gap:42px;align-items:center;">
+    <!-- LEFT HERO -->
+    <section style="display:flex;flex-direction:column;gap:26px;">
+      <div class="brand" style="gap:16px;align-items:center;">
+        <img src="{{ url_for('static', filename='img/avit-logo-dark.jpg') }}" alt="AvitCseExamHub" style="height:68px;width:auto;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1px solid rgba(56,189,248,0.25);" />
+        <div style="height:36px;width:1px;background:rgba(148,163,184,0.35);"></div>
+        <span style="font-size:24px;font-weight:900;letter-spacing:-0.02em;"><span style="color:#ffffff;">AVITCse</span><span style="color:#ef4444;">ExamHub</span></span>
       </div>
+
       <div>
-        <div style="font-size:30px;font-weight:900;letter-spacing:-0.025em;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,0.45);"><span style="color:#60a5fa;">AvitCse</span><span style="color:#ef4444;">ExamHub</span></div>
-        <div style="font-size:12px;color:#cbd5e1;font-weight:500;margin-top:2px;">Practice · Assess · Achieve</div>
-      </div>
-    </div>
-
-    <div style="max-width:560px;">
-      <h1 style="font-size:40px;line-height:1.12;font-weight:800;letter-spacing:-0.03em;margin:0 0 14px;text-shadow:0 2px 16px rgba(0,0,0,0.45);">Proctored Coding Assessments for Python, Java &amp; SQL.</h1>
-      <p style="color:#e2e8f0;font-size:15.5px;line-height:1.65;margin:0 0 22px;text-shadow:0 1px 6px rgba(0,0,0,0.35);">Scheduled assessments with no access codes, fair 2-warning proctoring, live Camera &amp; Mic monitoring, 123+ LeetCode-style Problems, and role-based Admin &amp; Faculty portals.</p>
-
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;">
-        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">⚡ 123+ Challenges</span>
-        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">💻 Python · Java · SQL</span>
-        <span style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;">👥 1,000+ Concurrent Users</span>
+        <h1 style="font-size:42px;line-height:1.12;font-weight:800;letter-spacing:-0.03em;margin:0 0 16px;color:#ffffff;text-shadow:0 2px 18px rgba(0,0,0,0.45);">Proctored Coding Assessments for Python, Java &amp; SQL.</h1>
+        <p style="color:#cbd5e1;font-size:15.5px;line-height:1.65;margin:0;max-width:560px;">Scheduled assessments with no access codes, fair 2-warning proctoring (locked on the 3rd), live Camera &amp; Mic monitoring, 123+ LeetCode-style Problems, and role-based Admin &amp; Faculty portals.</p>
       </div>
 
-      <div class="auth-feats" style="gap:12px;">
-        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>⚠ 2 Warnings → Lock #3</strong>Students get 2 chances before exam auto-submits and locks.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>📅 Scheduled Exams</strong>No codes needed — opens automatically at start time.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>🎥 Camera &amp; Mic Check</strong>Live webcam preview, mic meter &amp; sustained noise alerts.</div>
-        <div class="auth-feat" style="background:rgba(15,23,42,0.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 16px;"><strong>🛡 Two-Tier Approvals</strong>Admin approves Faculty; Faculty approves Students.</div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;">
+        <div style="background:rgba(15,32,74,0.62);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:14px 12px;font-size:12.5px;color:#e2e8f0;display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:20px;">🛡️</span>
+          <strong style="color:#ffffff;">2 Warnings → Lock #3</strong>
+        </div>
+        <div style="background:rgba(15,32,74,0.62);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:14px 12px;font-size:12.5px;color:#e2e8f0;display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:20px;">📅</span>
+          <strong style="color:#ffffff;">Scheduled Exams</strong>
+        </div>
+        <div style="background:rgba(15,32,74,0.62);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:14px 12px;font-size:12.5px;color:#e2e8f0;display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:20px;">🎥</span>
+          <strong style="color:#ffffff;">Camera &amp; Mic Check</strong>
+        </div>
+        <div style="background:rgba(15,32,74,0.62);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:14px 12px;font-size:12.5px;color:#e2e8f0;display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:20px;">👥</span>
+          <strong style="color:#ffffff;">Two-Tier Approvals</strong>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div style="font-size:12px;color:#cbd5e1;text-shadow:0 1px 4px rgba(0,0,0,0.4);">AvitCseExamHub · Built for AVIT CSE Coding &amp; Assessment</div>
-  </section>
+    <!-- RIGHT GLASS AUTH CARD -->
+    <section>
+      <div class="auth-card" style="background:rgba(10,20,48,0.84);backdrop-filter:blur(18px);border:1px solid rgba(56,189,248,0.38);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,0.55),0 0 28px rgba(37,99,235,0.18);padding:28px 30px;color:#f8fafc;">
+        <div style="margin-bottom:16px;">
+          <span style="display:inline-block;background:rgba(37,99,235,0.28);border:1px solid rgba(96,165,250,0.4);color:#93c5fd;padding:4px 12px;border-radius:99px;font-size:11.5px;font-weight:700;margin-bottom:10px;">AVIT CSE · Coding &amp; Exam Portal</span>
+          <h2 id="auth-title" style="margin:0 0 4px;font-size:26px;font-weight:800;color:#ffffff;letter-spacing:-0.02em;">Sign In</h2>
+          <div id="auth-sub" style="font-size:13px;color:#94a3b8;">Unified portal for Students, Faculty &amp; Administrators</div>
+        </div>
+        <div class="tabs-3" style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);padding:4px;border-radius:10px;margin-bottom:16px;">
+          <button class="active" data-tab="login" style="color:#e2e8f0;">Login</button>
+          <button data-tab="student" style="color:#94a3b8;">Create Student</button>
+          <button data-tab="faculty" style="color:#94a3b8;">Create Faculty</button>
+        </div>
+        <div class="alert-err" id="auth-err"></div>
 
-  <section class="auth-form-col" style="background:radial-gradient(circle at top right,rgba(79,70,229,0.08),transparent 55%),var(--bg);">
-    <div class="auth-card" style="border-radius:18px;border:1px solid var(--border);border-top:4px solid var(--primary);box-shadow:0 24px 60px rgba(15,23,42,0.12);padding:30px 32px;">
-      <div style="margin-bottom:18px;">
-        <span class="badge b-indigo" style="margin-bottom:8px;display:inline-block;">AVIT CSE · Coding &amp; Exam Portal</span>
-        <h2 id="auth-title" style="margin:0 0 4px;font-size:25px;font-weight:800;letter-spacing:-0.02em;">Sign In</h2>
-        <div id="auth-sub" style="font-size:13px;color:var(--muted);">Unified portal for Students, Faculty &amp; Administrators</div>
-      </div>
-      <div class="tabs-3">
-        <button class="active" data-tab="login">Login</button>
-        <button data-tab="student">Create Student</button>
-        <button data-tab="faculty">Create Faculty</button>
-      </div>
-      <div class="alert-err" id="auth-err"></div>
-
-      <form id="form-login">
-        <div class="field"><label>Email ID</label><input class="input" type="email" name="email" placeholder="you@avit.ac.in" autocomplete="email" required /></div>
-        <div class="field">
-          <label>Password</label>
-          <div style="position:relative;">
-            <input class="input" type="password" name="password" id="login-pw" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:42px;" />
-            <button type="button" onclick="const p=document.getElementById('login-pw');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁':'🙈';" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:14px;color:var(--muted);" title="Show/Hide Password">👁</button>
+        <form id="form-login">
+          <div class="field"><label style="color:#cbd5e1;">Email ID</label><input class="input" type="email" name="email" placeholder="you@avit.ac.in" autocomplete="email" required style="background:rgba(15,23,42,0.78);border-color:rgba(148,163,184,0.28);color:#ffffff;" /></div>
+          <div class="field">
+            <label style="color:#cbd5e1;">Password</label>
+            <div style="position:relative;">
+              <input class="input" type="password" name="password" id="login-pw" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:42px;background:rgba(15,23,42,0.78);border-color:rgba(148,163,184,0.28);color:#ffffff;" />
+              <button type="button" onclick="const p=document.getElementById('login-pw');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁':'🙈';" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:14px;color:#94a3b8;" title="Show/Hide Password">👁</button>
+            </div>
           </div>
-        </div>
-        <button class="btn btn-primary" type="submit" style="width:100%;padding:11px;font-weight:600;">Sign In →</button>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-          <button type="button" onclick="openForgotModal()" style="background:none;border:0;color:var(--primary);font-size:12.5px;font-weight:600;cursor:pointer;padding:0;">Forgot Password?</button>
-          <span style="font-size:11.5px;color:var(--muted);">Approval required for new accounts</span>
-        </div>
-      </form>
+          <button class="btn btn-primary" type="submit" style="width:100%;padding:12px;font-weight:700;background:linear-gradient(90deg,#0ea5e9 0%,#3b82f6 50%,#4f46e5 100%);border:0;box-shadow:0 8px 20px rgba(37,99,235,0.4);">Sign In →</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+            <button type="button" onclick="openForgotModal()" style="background:none;border:0;color:#60a5fa;font-size:12.5px;font-weight:600;cursor:pointer;padding:0;">Forgot Password?</button>
+            <span style="font-size:11.5px;color:#94a3b8;">Approval required for new accounts</span>
+          </div>
+        </form>
 
       <form id="form-student" style="display:none;">
         <div class="field"><label>Full Name *</label><input class="input" name="name" required /></div>
