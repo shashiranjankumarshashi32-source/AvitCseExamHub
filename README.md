@@ -1,33 +1,22 @@
-# CampusRank Py — Python / Flask Coding Exam Platform
+<p align="center">
+  <img src="static/img/avit-logo.png" alt="AvitCseExamHub Logo" height="90" />
+</p>
 
-A complete **reframed Python architecture** of CampusRank built with **Flask 3 + Jinja2 SSR + SQLite3 (WAL)** and an **Academic Indigo + Emerald** design system (separate from the Node.js SPA version!).
+# AvitCseExamHub — College Coding & Proctored Exam Platform
 
-## How This Differs from the Node.js Version
-- **Backend:** Python 3.14 + **Flask Blueprints** (`app/routes/views.py` + `app/routes/api.py`) with `app/__init__.py` factory pattern
-- **Frontend:** **Server-Side Rendered Jinja2 Templates** (multi-page routes `/dashboard`, `/exam/<id>/gate`, `/attempt/<id>`, `/practice`, `/faculty`, `/faculty/monitor/<id>`) instead of a client-side hash-router SPA
-- **Theme:** Clean daylight **Indigo + Emerald** portal paired with a crisp dark coding IDE
-- **Port:** Runs on `http://localhost:5000` (so it can even run side-by-side with the Node.js version on `3000`)
+**AvitCseExamHub** is a self-hosted, offline-capable college coding assessment and practice platform built for **Python 3**, **Java (JDK)**, and **SQL (SQLite)** using **Python + Flask + Jinja2 + SQLite (WAL mode)**.
 
-## All Included Features
-- **Python 3, Java (JDK) & SQL (SQLite)** real code execution with bounded `threading.Semaphore` concurrency queue (~1,000 simultaneous users)
-- **18 Curated LeetCode-style Problems** (Easy / Medium / Hard DSA + SQL with live schema tables)
-- **Scheduled Exam System** (no access codes; live `Starts in HH:MM:SS` countdowns)
-- **Fair 2-Warning Proctoring** (2 warnings for tab switch / fullscreen exit; locked & auto-submitted on 3rd violation)
-- **Live Camera & Microphone Access** (pre-exam device check, corner preview, Web Audio mic meter, sustained noise alerts)
-- **Auto-Generated Starter Code** (removed manual starter fields from admin question creation)
-- **Practice Arena** with **live Stopwatch**, **`↺ Reattempt`**, **Past Submission Code Viewer + Load**, and **Per-Problem Leaderboard**
-- **Retest Request & Audit History** (student requests, faculty Approve/Reject, direct/bulk retest, archived attempts)
-- **Dedicated Student & Faculty/Staff Registration Pages** (with confirm password validation)
-- **Admin Privacy Protection** (anonymized `CAND-XXXXXX` IDs — admin cannot view personal names, emails, mobile numbers, or registration numbers)
+## Key Features
+- **Unified Sign-In & Role-Based Portals:** Single login page for **Students**, **Faculty**, and **Master Admin** with two-tier account approvals (**Admin** approves Faculty; **Faculty** approves Students).
+- **122+ LeetCode-Style Problems:** `98 DSA` (Python/Java) + `24 SQL` challenges with `class Solution` templates, **Test Result** panels, `Line N` error cards, live stopwatch, `↺ Reattempt`, and **Top 10 Leaderboards** ranked by fastest solve time.
+- **Scheduled & Proctored Exams:** Time-windowed exams (`LIVE` / `UPCOMING` / `ENDED`), department/semester targeting, live **Camera & Microphone** monitoring, and **2-warning → lock on 3rd violation** protection.
+- **Faculty Console:** Quick Test Builder, **Scheduled Exam Results & Analysis** (score distribution, per-question solve rates, leaderboard, violations), Question Bank CRUD, Question Paper Upload (`.docx`, `.pdf`, `.txt`, `.md`, `.csv`, `.json`), and Retest Approvals.
+- **Master Admin Portal:** Faculty approvals, full user/exam oversight, and complete **Login & Audit Logs** with role/action/status filtering, sorting, and **CSV export**.
 
-## Run in Windows PowerShell
+## Quick Start (Windows PowerShell)
 ```powershell
-cd C:\Users\HP\.gemini\antigravity\scratch\campusrank-python
+pip install -r requirements.txt
 python run.py
 ```
 
-Open **http://localhost:5000**:
-- **Faculty / Admin:** `faculty@college.edu` / `Admin@123`
-- **Student:** `student@college.edu` / `Student@123`
-
-For production deployment serving 1,000+ concurrent exam students, run behind **Waitress / Gunicorn** + **Nginx (HTTPS)** and containerize untrusted student code execution.
+Open `http://localhost:5000` in your browser.
