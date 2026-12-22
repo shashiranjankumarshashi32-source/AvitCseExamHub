@@ -631,30 +631,30 @@ def admin_portal():
     pending_faculty = [
         {
             "id": r["id"],
-            "display_id": actor_label_for_user(r["id"], r["role"], r["department"]),
+            "display_id": actor_label_for_user(r["id"], r["role"], r["department"], r["roll_no"], r["name"]),
             "department": r["department"],
             "created_at": r["created_at"],
         }
         for r in db.execute(
-            "SELECT id, role, department, created_at FROM users WHERE role='FACULTY' AND account_status='PENDING' ORDER BY created_at DESC"
+            "SELECT id, role, department, roll_no, name, created_at FROM users WHERE role='FACULTY' AND account_status='PENDING' ORDER BY created_at DESC"
         ).fetchall()
     ]
     pending_students = [
         {
             "id": r["id"],
-            "display_id": actor_label_for_user(r["id"], r["role"], r["department"], r["roll_no"]),
+            "display_id": actor_label_for_user(r["id"], r["role"], r["department"], r["roll_no"], r["name"]),
             "department": r["department"],
             "semester": r["semester"],
             "created_at": r["created_at"],
         }
         for r in db.execute(
-            "SELECT id, role, department, semester, roll_no, created_at FROM users WHERE role='STUDENT' AND account_status='PENDING' ORDER BY created_at DESC"
+            "SELECT id, role, department, semester, roll_no, name, created_at FROM users WHERE role='STUDENT' AND account_status='PENDING' ORDER BY created_at DESC"
         ).fetchall()
     ]
     all_users = [
         {
             "id": r["id"],
-            "display_id": actor_label_for_user(r["id"], r["role"], r["department"]),
+            "display_id": actor_label_for_user(r["id"], r["role"], r["department"], r["roll_no"], r["name"]),
             "role": r["role"],
             "department": r["department"],
             "semester": r["semester"],
@@ -662,7 +662,7 @@ def admin_portal():
             "created_at": r["created_at"],
         }
         for r in db.execute(
-            "SELECT id, role, department, semester, account_status, created_at FROM users ORDER BY CASE role WHEN 'ADMIN' THEN 0 WHEN 'FACULTY' THEN 1 ELSE 2 END, CASE account_status WHEN 'PENDING' THEN 0 ELSE 1 END, created_at DESC"
+            "SELECT id, role, department, semester, roll_no, name, account_status, created_at FROM users ORDER BY CASE role WHEN 'ADMIN' THEN 0 WHEN 'FACULTY' THEN 1 ELSE 2 END, CASE account_status WHEN 'PENDING' THEN 0 ELSE 1 END, created_at DESC"
         ).fetchall()
     ]
     audit_logs = [

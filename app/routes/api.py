@@ -56,7 +56,8 @@ def _audit(db, event_type: str, status: str = "INFO", user=None, details: str = 
         urole = (role or (user["role"] if user else "UNKNOWN")).upper()
         udept = dept if dept is not None else (user["department"] if user else "")
         uroll = user["roll_no"] if user and "roll_no" in user.keys() else ""
-        label = actor_label_for_user(uid, urole, udept, uroll)
+        uname = user["name"] if user and "name" in user.keys() else ""
+        label = actor_label_for_user(uid, urole, udept, uroll, uname)
         log_audit(
             db,
             user_id=uid,

@@ -29,21 +29,25 @@ def actor_label_for_user(
     role: str | None = None,
     department: str | None = None,
     roll_no: str | None = None,
+    name: str | None = None,
 ) -> str:
-    """Return the user's unique ID (Registration No for Student, Faculty ID for Faculty)."""
+    """Return the user's unique ID (Registration No for Student, Faculty ID for Faculty) + name for Admin."""
     if not user_id:
         return "UNKNOWN"
-    clean_roll = str(roll_no or "").strip().upper()
-    if clean_roll:
-        return clean_roll
-    digest = hashlib.sha256(str(user_id).encode("utf-8")).hexdigest()[:6].upper()
     r = (role or "").upper()
     if r == "ADMIN":
-        return f"ADMIN-{digest[:4]}"
+        return "ADMIN"
+    clean_roll = str(roll_no or "").strip().upper()
+    clean_name = str(name or "").strip()
+    if clean_roll:
+        return f"{clean_roll} ({clean_name})" if clean_name else clean_roll
+    digest = hashlib.sha256(str(user_id).encode("utf-8")).hexdigest()[:6].upper()
     if r == "FACULTY":
         dept = (department or "GEN").upper()[:6]
-        return f"FAC-{dept}-{digest[:4]}"
-    return f"CAND-{digest}"
+        base = f"FAC-{dept}-{digest[:4]}"
+        return f"{base} ({clean_name})" if clean_name else base
+    base = f"CAND-{digest}"
+    return f"{base} ({clean_name})" if clean_name else base
 
 
 def log_audit(
