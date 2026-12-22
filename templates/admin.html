@@ -360,13 +360,13 @@
       <div style="margin-top:10px;display:flex;justify-content:flex-end;">
         <button type="button" class="btn btn-primary btn-sm" onclick="document.querySelector('[data-at=\\'${targetTab}\\']')?.click();document.getElementById('adm-notif-box')?.remove();">Review Now →</button>
       </div>
-      <div id="adm-notif-bar" style="position:absolute;left:0;bottom:0;height:3px;width:0%;background:#2563eb;transition:width 2s linear;"></div>`;
+      <div id="adm-notif-bar" style="position:absolute;left:0;bottom:0;height:3px;width:0%;background:#2563eb;transition:width 1s linear;"></div>`;
     document.body.appendChild(box);
     requestAnimationFrame(() => {
       const bar = document.getElementById('adm-notif-bar');
       if (bar) bar.style.width = '100%';
     });
-    notifTimer = setTimeout(() => { document.getElementById('adm-notif-box')?.remove(); }, 2000);
+    notifTimer = setTimeout(() => { document.getElementById('adm-notif-box')?.remove(); }, 1000);
   }
   renderApprovalNotif({{ stats.pending_faculty }}, {{ stats.pending_students }});
   setInterval(async () => {
