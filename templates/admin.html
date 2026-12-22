@@ -187,11 +187,12 @@
       </select>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Actor ID</th><th>Role</th><th>Status</th><th>Department</th><th>Semester</th><th>Joined</th><th style="text-align:right;">Manage</th></tr></thead>
+      <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Status</th><th>Department</th><th>Semester</th><th>Joined</th><th style="text-align:right;">Manage</th></tr></thead>
       <tbody id="usr-tbody">
         {% for u in users %}
         <tr data-role="{{ u.role }}" data-status="{{ u.account_status }}">
           <td class="mono"><strong>{{ u.display_id }}</strong></td>
+          <td><strong>{{ u.name }}</strong></td>
           <td><span class="badge {{ 'b-amber' if u.role=='ADMIN' else ('b-indigo' if u.role=='FACULTY' else 'b-green') }}">{{ u.role }}</span></td>
           <td><span class="badge {{ 'b-green' if u.account_status=='ACTIVE' else ('b-amber' if u.account_status=='PENDING' else 'b-red') }}">{{ u.account_status }}</span></td>
           <td>{{ u.department }}</td>

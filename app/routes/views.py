@@ -654,7 +654,8 @@ def admin_portal():
     all_users = [
         {
             "id": r["id"],
-            "display_id": actor_label_for_user(r["id"], r["role"], r["department"], r["roll_no"], r["name"]),
+            "display_id": "ADMIN" if r["role"] == "ADMIN" else (r["roll_no"] or actor_label_for_user(r["id"], r["role"], r["department"])),
+            "name": r["name"],
             "role": r["role"],
             "department": r["department"],
             "semester": r["semester"],
