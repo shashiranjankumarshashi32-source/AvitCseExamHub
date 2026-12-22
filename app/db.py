@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timezone
@@ -80,21 +82,94 @@ def log_audit(
     )
 
 
-def get_db() -> sqlite3.Connection:
+class _DualRow(dict):
+    """Row object supporting both dict key ('col') and integer index (0) access."""
+    def __init__(self, cols: list[str], vals: tuple):
+        super().__init__(zip(cols, vals))
+        self._vals = vals
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._vals[key]
+        return super().__getitem__(key)
+
+
+class _PgCursorWrap:
+    def __init__(self, cur):
+        self._cur = cur
+        self._cols = [d.name for d in (cur.description or [])]
+
+    def fetchone(self):
+        r = self._cur.fetchone()
+        return _DualRow(self._cols, r) if r is not None else None
+
+    def fetchall(self):
+        return [_DualRow(self._cols, r) for r in self._cur.fetchall()]
+
+
+def _to_pg_sql(sql: str) -> str:
+    s = sql.replace("?", "%s")
+    if re.search(r"INSERT\s+OR\s+IGNORE\s+INTO", s, re.I):
+        s = re.sub(r"INSERT\s+OR\s+IGNORE\s+INTO", "INSERT INTO", s, flags=re.I)
+        if "ON CONFLICT" not in s.upper():
+            s = s.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+    return s
+
+
+class _PgConn:
+    def __init__(self, dsn: str):
+        import psycopg
+        if dsn.startswith("postgres://"):
+            dsn = "postgresql://" + dsn[len("postgres://"):]
+        self._conn = psycopg.connect(dsn)
+
+    def execute(self, sql: str, params=()):
+        cur = self._conn.cursor()
+        cur.execute(_to_pg_sql(sql), params or ())
+        return _PgCursorWrap(cur)
+
+    def executemany(self, sql: str, seq):
+        cur = self._conn.cursor()
+        cur.executemany(_to_pg_sql(sql), seq)
+        return _PgCursorWrap(cur)
+
+    def executescript(self, script: str):
+        cur = self._conn.cursor()
+        for stmt in script.split(";"):
+            st = stmt.strip()
+            if st:
+                cur.execute(st)
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
+def _using_pg() -> bool:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    return url.startswith("postgres://") or url.startswith("postgresql://")
+
+
+def get_db():
     if "db" not in g:
-        conn = sqlite3.connect(
-            current_app.config["DATABASE"],
-            timeout=15.0,
-            detect_types=sqlite3.PARSE_DECLTYPES,
-        )
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.execute("PRAGMA synchronous = NORMAL;")
-        conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA cache_size = -64000;")
-        conn.execute("PRAGMA temp_store = MEMORY;")
-        g.db = conn
+        if _using_pg():
+            g.db = _PgConn(os.environ["DATABASE_URL"].strip())
+        else:
+            conn = sqlite3.connect(
+                current_app.config["DATABASE"],
+                timeout=15.0,
+                detect_types=sqlite3.PARSE_DECLTYPES,
+            )
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute("PRAGMA busy_timeout = 10000;")
+            conn.execute("PRAGMA cache_size = -64000;")
+            conn.execute("PRAGMA temp_store = MEMORY;")
+            g.db = conn
     return g.db
 
 
@@ -314,43 +389,44 @@ def init_db() -> None:
         """
     )
 
-    # Safe migrations for existing databases
-    def add_col(table: str, col: str, ddl: str) -> None:
-        cols = [r["name"] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
-        if col not in cols:
-            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+    # Safe migrations for existing SQLite databases
+    if not _using_pg():
+        def add_col(table: str, col: str, ddl: str) -> None:
+            cols = [r["name"] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
+            if col not in cols:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
-    add_col("users", "account_status", "TEXT NOT NULL DEFAULT 'ACTIVE'")
-    add_col("exams", "target_dept", "TEXT NOT NULL DEFAULT 'ALL'")
-    add_col("exams", "target_semester", "TEXT NOT NULL DEFAULT 'ALL'")
+        add_col("users", "account_status", "TEXT NOT NULL DEFAULT 'ACTIVE'")
+        add_col("exams", "target_dept", "TEXT NOT NULL DEFAULT 'ALL'")
+        add_col("exams", "target_semester", "TEXT NOT NULL DEFAULT 'ALL'")
 
-    # Migrate existing users table if CHECK constraint lacks 'ADMIN'
-    users_sql_row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
-    if users_sql_row and "'ADMIN'" not in (users_sql_row["sql"] or ""):
-        db.commit()
-        db.execute("PRAGMA foreign_keys = OFF;")
-        db.executescript(
-            """
-            CREATE TABLE users_new (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('STUDENT', 'FACULTY', 'ADMIN')),
-                roll_no TEXT DEFAULT '',
-                mobile TEXT DEFAULT '',
-                department TEXT DEFAULT 'CSE',
-                semester TEXT DEFAULT '4',
-                account_status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (account_status IN ('ACTIVE', 'PENDING', 'REJECTED')),
-                created_at TEXT NOT NULL
-            );
-            INSERT INTO users_new (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
-            SELECT id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at FROM users;
-            DROP TABLE users;
-            ALTER TABLE users_new RENAME TO users;
-            CREATE INDEX IF NOT EXISTS idx_users_role_dept ON users(role, department);
-            """
-        )
-        db.execute("PRAGMA foreign_keys = ON;")
+        # Migrate existing users table if CHECK constraint lacks 'ADMIN'
+        users_sql_row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+        if users_sql_row and "'ADMIN'" not in (users_sql_row["sql"] or ""):
+            db.commit()
+            db.execute("PRAGMA foreign_keys = OFF;")
+            db.executescript(
+                """
+                CREATE TABLE users_new (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('STUDENT', 'FACULTY', 'ADMIN')),
+                    roll_no TEXT DEFAULT '',
+                    mobile TEXT DEFAULT '',
+                    department TEXT DEFAULT 'CSE',
+                    semester TEXT DEFAULT '4',
+                    account_status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (account_status IN ('ACTIVE', 'PENDING', 'REJECTED')),
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO users_new (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
+                SELECT id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at FROM users;
+                DROP TABLE users;
+                ALTER TABLE users_new RENAME TO users;
+                CREATE INDEX IF NOT EXISTS idx_users_role_dept ON users(role, department);
+                """
+            )
+            db.execute("PRAGMA foreign_keys = ON;")
 
     db.commit()
