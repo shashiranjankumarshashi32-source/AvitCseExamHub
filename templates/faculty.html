@@ -22,7 +22,7 @@
     <button class="subtab" data-ft="exams">📅 Scheduled Exams ({{ exams | length }})</button>
     <button class="subtab" data-ft="retests">🔄 Retest Requests ({{ stats.pending_retests }})</button>
     <button class="subtab" data-ft="problems">📚 Question Bank ({{ problems | length }})</button>
-    <button class="subtab" data-ft="upload">📄 Upload Paper</button>
+    <button class="subtab" data-ft="upload">📄 Import Questions</button>
     <button class="subtab" data-ft="users">🎓 Students &amp; Approvals {% if stats.pending_students %}({{ stats.pending_students }}){% endif %}</button>
   </div>
 
@@ -156,7 +156,7 @@
     <div class="card" style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
-          <h3 style="margin:0 0 4px;">📄 Upload Question Paper → Convert to Problems</h3>
+          <h3 style="margin:0 0 4px;">📄 Import Questions from Paper → Problems</h3>
           <p style="margin:0;font-size:13px;color:var(--muted);">
             Upload a <strong>Word (.docx)</strong>, <strong>PDF</strong> (selectable text), <strong>.txt / .md</strong>, <strong>.csv</strong>, or <strong>.json</strong> question paper — or paste raw text below.
             Questions are automatically extracted with starter code and published directly into <strong>Problems</strong>.
