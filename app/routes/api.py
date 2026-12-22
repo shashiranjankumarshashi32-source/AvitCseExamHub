@@ -771,7 +771,7 @@ def quick_build_exam():
 
     has_dsa = any(p["problem_type"] == "DSA" for p in probs)
     has_sql = any(p["problem_type"] == "SQL" for p in probs)
-    langs = (["python", "java"] if has_dsa else []) + (["sql"] if has_sql else [])
+    langs = (["python", "java", "c", "cpp"] if has_dsa else []) + (["sql"] if has_sql else [])
     total_pts = sum(int(p["points"]) for p in probs)
     title = str(d.get("title") or "").strip() or f"College {'DSA + SQL' if has_dsa and has_sql else ('SQL' if has_sql else 'Python/Java DSA')} Test ({len(probs)} Qs)"
     duration = max(10, min(240, int(d.get("duration_minutes") or max(30, len(probs) * 15))))
