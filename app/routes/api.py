@@ -1091,6 +1091,15 @@ def _query_audit_logs(db, role_filter: str, event_filter: str, status_filter: st
     return [dict(r) for r in db.execute(sql, params).fetchall()]
 
 
+@api_bp.get("/admin/pending-summary")
+@api_admin_required
+def admin_pending_summary():
+    db = get_db()
+    pf = db.execute("SELECT COUNT(*) FROM users WHERE role='FACULTY' AND account_status='PENDING'").fetchone()[0]
+    ps = db.execute("SELECT COUNT(*) FROM users WHERE role='STUDENT' AND account_status='PENDING'").fetchone()[0]
+    return jsonify({"pending_faculty": pf, "pending_students": ps, "total_pending": pf + ps})
+
+
 @api_bp.get("/admin/audit-logs")
 @api_admin_required
 def admin_get_audit_logs():
