@@ -56,6 +56,7 @@
             this.report('FULLSCREEN_EXIT', 'Exited mandatory fullscreen mode.');
           }
         });
+        this.promptFullscreen();
       }
       if (this.exam.block_copy_paste) {
         ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => {
@@ -72,6 +73,35 @@
           const payload = JSON.stringify({ type: 'TAB_SWITCH', details: 'Page unloaded during exam.', draft: this.getDraft() });
           navigator.sendBeacon(`/api/attempts/${this.attemptId}/violation`, new Blob([payload], { type: 'application/json' }));
         } catch {}
+      });
+    }
+
+    async promptFullscreen() {
+      if (!this.exam.require_fullscreen || document.fullscreenElement) return;
+      try {
+        await document.documentElement.requestFullscreen();
+        if (document.fullscreenElement) return;
+      } catch {}
+      if (document.getElementById('py-fs-gate')) return;
+      const gate = document.createElement('div');
+      gate.id = 'py-fs-gate';
+      gate.innerHTML = `
+        <div class="proctor-overlay" style="z-index:10000;">
+          <div class="proctor-card warn" style="max-width:460px;">
+            <h2>🖥️ Fullscreen Required</h2>
+            <p style="margin:8px 0 18px;">This proctored exam must run in fullscreen mode. Click below to enter fullscreen and begin.</p>
+            <button class="btn btn-primary" id="py-fs-enter-btn" style="width:100%;justify-content:center;">Enter Fullscreen &amp; Continue</button>
+          </div>
+        </div>`;
+      document.body.appendChild(gate);
+      document.getElementById('py-fs-enter-btn').addEventListener('click', async () => {
+        try {
+          await document.documentElement.requestFullscreen();
+          this.startedAt = Date.now();
+          gate.remove();
+        } catch {
+          window.pyToast('Please allow fullscreen in your browser to continue.', 'warn');
+        }
       });
     }
 
