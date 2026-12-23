@@ -135,7 +135,7 @@
       <button class="btn btn-primary btn-sm" onclick="openProbEditor(null)">+ New Question (Auto-Starter)</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Track</th><th>Title</th><th>Topic</th><th>Difficulty</th><th>Points</th><th>Test Cases</th></tr></thead>
+      <thead><tr><th>Track</th><th>Title</th><th>Topic</th><th>Difficulty</th><th>Points</th><th>Test Cases</th>{% if user.role == 'ADMIN' %}<th>Actions</th>{% endif %}</tr></thead>
       <tbody id="pb-tbody">
         {% for p in problems %}
         <tr data-type="{{ p.problem_type }}" data-diff="{{ p.difficulty }}">
@@ -145,6 +145,12 @@
           <td><span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span></td>
           <td class="mono">{{ p.points }} pts</td>
           <td class="mono">{{ p.sample_count }} sample · {{ p.hidden_count }} hidden</td>
+          {% if user.role == 'ADMIN' %}
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-xs" onclick="openProbEditor('{{ p.id }}')">Edit</button>
+            <button class="btn btn-danger btn-xs" onclick="deleteProblem('{{ p.id }}', '{{ p.title|e }}')">Delete</button>
+          </td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
@@ -547,5 +553,18 @@
       btn.disabled = false; btn.textContent = '✓ Publish Selected to Problems';
     }
   });
+
+  window.deleteProblem = async (probId, title) => {
+    if (!confirm(`Delete question "${title}"? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/faculty/problems/${probId}`, { method: 'DELETE' });
+      const d = await res.json();
+      if (!res.ok) return pyToast(d.error || 'Delete failed', 'err');
+      pyToast('Question deleted');
+      setTimeout(() => location.reload(), 500);
+    } catch (e) {
+      pyToast('Failed to delete question', 'err');
+    }
+  };
 </script>
 {% endblock %}
