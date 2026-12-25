@@ -75,6 +75,25 @@
           navigator.sendBeacon(`/api/attempts/${this.attemptId}/violation`, new Blob([payload], { type: 'application/json' }));
         } catch {}
       });
+      window.addEventListener('beforeunload', (e) => {
+        if (this.active && !this.terminating) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!this.active || this.terminating) return;
+        const k = e.key.toLowerCase();
+        if (
+          e.key === 'F11' || e.key === 'F12' ||
+          (e.ctrlKey && ['w', 't', 'n', 'u', 'tab'].includes(k)) ||
+          (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(k))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.pyToast('Shortcut disabled during proctored exam.', 'warn');
+        }
+      }, true);
     }
 
     async checkScreenShare() {
