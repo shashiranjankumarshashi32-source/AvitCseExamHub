@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, redirect, render_template, session, url_for
+from ..compat import Blueprint, redirect, render_template, session, url_for
 
 from ..auth import admin_required, current_user, faculty_required, is_mobile_request, login_required
 from ..db import actor_label_for_user, anon_label, get_db, log_audit, now_iso

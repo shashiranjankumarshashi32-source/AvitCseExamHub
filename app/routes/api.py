@@ -8,7 +8,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, Response, jsonify, request, session
+from ..compat import Blueprint, Response, jsonify, request, session
 
 from ..auth import api_admin_required, api_faculty_required, api_login_required, current_user, hash_password, is_mobile_request, verify_password
 from ..db import actor_label_for_user, anon_label, get_db, log_audit, new_id, now_iso

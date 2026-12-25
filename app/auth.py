@@ -1,14 +1,18 @@
 """Authentication helpers & RBAC decorators for CampusRank Py."""
 from __future__ import annotations
 
+from contextvars import ContextVar
 from functools import wraps
 import re
 from typing import Callable
 
-from flask import g, jsonify, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .compat import jsonify, redirect, request, session, url_for
 from .db import get_db
+
+_user_ctx: ContextVar[dict | None] = ContextVar("_user_ctx", default=None)
+_user_loaded_ctx: ContextVar[bool] = ContextVar("_user_loaded_ctx", default=False)
 
 _MOBILE_UA_RE = re.compile(r"android|iphone|ipad|ipod|mobile|windows phone|webos|blackberry|opera mini|iemobile", re.I)
 
@@ -29,11 +33,12 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def current_user() -> dict | None:
-    if hasattr(g, "_current_user"):
-        return g._current_user
+    if _user_loaded_ctx.get():
+        return _user_ctx.get()
     uid = session.get("user_id")
     if not uid:
-        g._current_user = None
+        _user_ctx.set(None)
+        _user_loaded_ctx.set(True)
         return None
     row = get_db().execute(
         "SELECT id, name, email, role, roll_no, mobile, department, semester, year, section, account_status, created_at FROM users WHERE id = ?",
@@ -41,12 +46,15 @@ def current_user() -> dict | None:
     ).fetchone()
     if row and row["account_status"] != "ACTIVE":
         session.clear()
-        g._current_user = None
+        _user_ctx.set(None)
+        _user_loaded_ctx.set(True)
         return None
-    g._current_user = dict(row) if row else None
-    if g._current_user is None:
+    u = dict(row) if row else None
+    if u is None:
         session.clear()
-    return g._current_user
+    _user_ctx.set(u)
+    _user_loaded_ctx.set(True)
+    return u
 
 
 def login_required(fn: Callable):

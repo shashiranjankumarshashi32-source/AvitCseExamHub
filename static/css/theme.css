@@ -296,10 +296,10 @@ tr:last-child td { border-bottom: none; }
 .sql-tbl td { border: 1px solid #334155; padding: 5px 8px; color: #e2e8f0; }
 
 /* Custom Code Editor */
-.py-editor { position: relative; flex: 1; display: flex; background: var(--ide-bg); font-family: var(--font-mono); font-size: 14.5px; line-height: 1.65; letter-spacing: 0.01em; overflow: hidden; }
+.py-editor { position: relative; flex: 1; display: flex; background: var(--ide-bg); font-family: Consolas, "Courier New", monospace; font-size: 14px; line-height: 1.6; letter-spacing: 0; font-variant-ligatures: none; overflow: hidden; }
 .py-gutter { width: 46px; padding: 12px 8px 12px 0; text-align: right; background: var(--ide-gutter); color: #64748b; user-select: none; overflow: hidden; font-size: 12px; }
 .py-stack { position: relative; flex: 1; overflow: auto; }
-.py-pre, .py-ta { margin: 0; padding: 12px 14px; border: 0; font-family: var(--font-mono); font-size: inherit; line-height: 1.55; tab-size: 4; white-space: pre; min-width: 100%; min-height: 100%; }
+.py-pre, .py-ta { margin: 0; padding: 12px 14px; border: 0; font-family: Consolas, "Courier New", monospace; font-size: 14px; line-height: 1.6; letter-spacing: 0; font-variant-ligatures: none; tab-size: 4; white-space: pre; min-width: 100%; min-height: 100%; box-sizing: border-box; }
 .py-pre { pointer-events: none; color: var(--ide-text); }
 .py-ta { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; color: transparent; caret-color: #34d399; resize: none; outline: none; overflow: hidden; }
 .tk-kw { color: #818cf8; font-weight: 700; }

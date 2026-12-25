@@ -50,6 +50,12 @@
       host.appendChild(this.root);
 
       this.ta.addEventListener('input', () => { this.sync(); this.onChange(this.ta.value); });
+      ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => {
+        this.ta.addEventListener(ev, (e) => {
+          e.preventDefault();
+          if (window.pyToast) window.pyToast(`${ev} is disabled in the code editor.`, 'warn');
+        });
+      });
       this.stack.addEventListener('scroll', () => { this.gutter.scrollTop = this.stack.scrollTop; });
       this.ta.addEventListener('keydown', (e) => {
         if ((e.altKey && e.key.toLowerCase() === 'r') || (e.ctrlKey && e.key === 'Enter')) { e.preventDefault(); this.onRun(); return; }

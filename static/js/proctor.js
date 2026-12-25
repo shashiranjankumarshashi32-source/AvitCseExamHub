@@ -36,6 +36,7 @@
       if (!this.exam.proctoring_enabled || this.active) return;
       this.active = true;
       this.startedAt = Date.now();
+      this.checkScreenShare();
 
       document.addEventListener('visibilitychange', () => {
         if (this.active && !this.terminating && document.hidden) {
@@ -58,7 +59,7 @@
         });
         this.promptFullscreen();
       }
-      if (this.exam.block_copy_paste) {
+      if (this.exam.block_copy_paste || true) {
         ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => {
           document.addEventListener(ev, (e) => {
             if (!this.active || this.terminating) return;
@@ -74,6 +75,28 @@
           navigator.sendBeacon(`/api/attempts/${this.attemptId}/violation`, new Blob([payload], { type: 'application/json' }));
         } catch {}
       });
+    }
+
+    async checkScreenShare() {
+      try {
+        const devices = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices() : [];
+        const suspicious = devices.some((d) => /screen|display|capture|virtual|obs|anydesk|teamviewer/i.test(d.label || ''));
+        const extended = window.screen && window.screen.isExtended === true;
+        if (suspicious || extended) {
+          const gate = document.createElement('div');
+          gate.id = 'py-screenshare-gate';
+          gate.innerHTML = `
+            <div class="proctor-overlay" style="z-index:10001;">
+              <div class="proctor-card" style="max-width:480px;">
+                <h2>🚫 Screen Sharing / External Display Detected</h2>
+                <p style="margin:8px 0 18px;">Active screen sharing, virtual capture, or an extended display was detected. Stop screen sharing and disconnect external displays to start the test.</p>
+                <button class="btn btn-primary" onclick="location.reload()" style="width:100%;justify-content:center;">Re-Check &amp; Start Test</button>
+              </div>
+            </div>`;
+          document.body.appendChild(gate);
+          this.terminating = true;
+        }
+      } catch {}
     }
 
     async promptFullscreen() {

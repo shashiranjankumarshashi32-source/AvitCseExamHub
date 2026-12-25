@@ -8,7 +8,10 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 
-from flask import current_app, g
+from contextvars import ContextVar
+
+_db_ctx: ContextVar = ContextVar("_db_ctx", default=None)
+DEFAULT_SQLITE_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "campusrank_py.sqlite"))
 
 
 def now_iso() -> str:
@@ -169,12 +172,14 @@ def _using_pg() -> bool:
 
 
 def get_db():
-    if "db" not in g:
+    db = _db_ctx.get()
+    if db is None:
         if _using_pg():
-            g.db = _PgConn(os.environ["DATABASE_URL"].strip())
+            db = _PgConn(os.environ["DATABASE_URL"].strip())
         else:
+            os.makedirs(os.path.dirname(DEFAULT_SQLITE_PATH), exist_ok=True)
             conn = sqlite3.connect(
-                current_app.config["DATABASE"],
+                DEFAULT_SQLITE_PATH,
                 timeout=15.0,
                 detect_types=sqlite3.PARSE_DECLTYPES,
             )
@@ -185,13 +190,15 @@ def get_db():
             conn.execute("PRAGMA busy_timeout = 10000;")
             conn.execute("PRAGMA cache_size = -64000;")
             conn.execute("PRAGMA temp_store = MEMORY;")
-            g.db = conn
-    return g.db
+            db = conn
+        _db_ctx.set(db)
+    return db
 
 
 def close_db(e=None) -> None:
-    db = g.pop("db", None)
+    db = _db_ctx.get()
     if db is not None:
+        _db_ctx.set(None)
         db.close()
 
 
