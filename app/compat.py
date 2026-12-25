@@ -197,6 +197,7 @@ class Blueprint:
     def _add(self, path: str, methods: list[str], fn):
         # Convert Flask <type:param> or <param> to FastAPI {param}
         fa_path = re.sub(r"<(?:[^:>]+:)?([^>]+)>", r"{\1}", path)
+        _ENDPOINT_PATHS[f"{self.name}.{fn.__name__}"] = fa_path
 
         async def endpoint(req: Request):
             # Path params are passed as **req.path_params
