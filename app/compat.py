@@ -48,8 +48,8 @@ templates.env.filters["fmt_md"] = _fmt_md
 
 # Flask endpoint -> FastAPI path mapping for templates & url_for()
 _ENDPOINT_PATHS = {
-    "views.auth_page": "/",
-    "views.admin_login_page": "/admin-login",
+    "views.auth_page": "/auth",
+    "views.admin_login_page": "/admin/login",
     "views.dashboard": "/dashboard",
     "views.practice_list": "/practice",
     "views.practice_solve": "/practice/{problem_id}",
@@ -58,6 +58,7 @@ _ENDPOINT_PATHS = {
     "views.exam_results": "/exam/{exam_id}/results/{attempt_id}",
     "views.faculty_overview": "/faculty",
     "views.faculty_exam_detail": "/faculty/exams/{exam_id}",
+    "views.admin_portal": "/admin",
     "views.admin_overview": "/admin",
     "views.logout": "/logout",
 }
