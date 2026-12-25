@@ -71,6 +71,7 @@ _ENDPOINT_PATHS = {
     "views.admin_portal": "/admin",
     "views.admin_overview": "/admin",
     "views.logout": "/logout",
+    "views.logout_page": "/logout",
 }
 
 
