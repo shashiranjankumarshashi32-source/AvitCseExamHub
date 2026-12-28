@@ -1,82 +1,98 @@
-"""One-time migration: copy all data from SQLite to local PostgreSQL and remove SQLite DB."""
-from __future__ import annotations
+"""Copy a consistent SQLite backup into an EMPTY, initialized v3 PostgreSQL database."""
 
+import argparse
 import os
+from pathlib import Path
 import sqlite3
-from urllib.parse import urlparse
-
-import psycopg
+from psycopg import connect, sql
 from dotenv import load_dotenv
 
-load_dotenv()
+TABLES = "users problems test_cases exams exam_problems attempts code_drafts submissions proctor_events retest_requests attempt_history audit_logs grading_jobs".split()
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SQLITE_PATH = os.path.join(BASE_DIR, "data", "campusrank_py.sqlite")
-DSN = os.environ.get("DATABASE_URL", "").strip()
 
-if not DSN.startswith(("postgres://", "postgresql://")):
-    raise SystemExit("ERROR: Set DATABASE_URL in .env first (postgresql://postgres:PASSWORD@127.0.0.1:5432/avitcse_examhub)")
-if "YOUR_POSTGRES_PASSWORD" in DSN:
-    raise SystemExit("ERROR: Replace YOUR_POSTGRES_PASSWORD in .env with your actual PostgreSQL password.")
+def migrate(path, dsn, apply=False):
+    with connect(dsn) as pg:
+        source = sqlite3.connect(
+            path.resolve(strict=True).as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            source.execute("BEGIN")
+            if (
+                source.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
+                or source.execute("PRAGMA foreign_key_check").fetchone()
+            ):
+                raise ValueError("Source failed integrity checks")
+            old = {
+                r[0]
+                for r in source.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            if not set(TABLES[:-1]) <= old:
+                raise ValueError("Required source tables missing")
+            pending = {row[0] for row in source.execute("SELECT id FROM attempts WHERE status='GRADING'")}
+            jobs = set()
+            if "grading_jobs" in old:
+                for aid, target in source.execute("SELECT attempt_id,target_status FROM grading_jobs"):
+                    if target not in {"SUBMITTED", "AUTO_SUBMITTED_TIME", "AUTO_SUBMITTED_VIOLATION",
+                                      "CANCELLED_VIOLATION", "FORCE_TERMINATED"}:
+                        raise ValueError("Invalid grading target")
+                    jobs.add(aid)
+            if jobs != pending:
+                raise ValueError("GRADING attempts must match durable grading jobs exactly")
+            for table, key in (("submissions","attempt_id"), ("proctor_events","attempt_id"),
+                               ("retest_requests","attempt_id"), ("attempt_history","old_attempt_id")):
+                practice = "AND NOT (s.attempt_id IS NULL AND s.exam_id IS NULL)" if table == "submissions" else ""
+                if source.execute(f"""SELECT 1 FROM {table} s LEFT JOIN attempts a
+                    ON a.id=s.{key} AND a.user_id=s.user_id AND a.exam_id=s.exam_id
+                    WHERE a.id IS NULL {practice} LIMIT 1""").fetchone():
+                    raise ValueError("Invalid attempt reference in " + table)
+            names = sql.SQL(",").join(map(sql.Identifier, TABLES + ["password_resets"]))
+            pg.execute(
+                sql.SQL("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE NOWAIT").format(names)
+            )
+            for t in TABLES + ["password_resets"]:
+                if pg.execute(
+                    sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(t))
+                ).fetchone():
+                    raise ValueError("Target must be empty: " + t)
+            for t in TABLES:
+                if t not in old:
+                    continue
+                cur = source.execute('SELECT * FROM "' + t + '"')
+                cols = [a[0] for a in cur.description]
+                table = sql.Identifier(t)
+                names = sql.SQL(",").join(map(sql.Identifier, cols))
+                stmt = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+                    table, names, sql.SQL(",").join([sql.Placeholder()] * len(cols))
+                )
+                while batch := cur.fetchmany(500):
+                    pg.cursor().executemany(stmt, batch)
+                a = source.execute('SELECT COUNT(*) FROM "' + t + '"').fetchone()[0]
+                b = pg.execute(
+                    sql.SQL("SELECT COUNT(*) FROM {}").format(table)
+                ).fetchone()[0]
+                if a != b:
+                    raise ValueError("Count mismatch")
+                print(t, b)
+            for t in ["attempts", "attempt_history", "submissions"]:
+                score = "score" if t == "submissions" else "total_score"
+                q = f"SELECT id,{score},max_score FROM {t} ORDER BY id"
+                if dict(
+                    (i, (round(x, 2), round(y, 2))) for i, x, y in source.execute(q)
+                ) != dict((i, (round(x, 2), round(y, 2))) for i, x, y in pg.execute(q)):
+                    raise ValueError("Score mismatch: " + t)
+            if not apply:
+                pg.rollback()
+                print("Dry run rolled back. Use --apply after checking the output.")
+        finally:
+            source.close()
 
-# 1. Create target database if it doesn't exist
-parsed = urlparse(DSN)
-db_name = parsed.path.lstrip("/") or "avitcse_examhub"
-admin_dsn = DSN.rsplit("/", 1)[0] + "/postgres"
-with psycopg.connect(admin_dsn, autocommit=True) as aconn:
-    exists = aconn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db_name,)).fetchone()
-    if not exists:
-        aconn.execute(f'CREATE DATABASE "{db_name}"')
-        print(f"Created PostgreSQL database: {db_name}")
 
-# 2. Initialize PostgreSQL schema using app.create_app()
-from app import create_app
-app = create_app()
-
-if not os.path.exists(SQLITE_PATH):
-    print("No SQLite file found at", SQLITE_PATH, "— PostgreSQL is already initialized and ready!")
-    raise SystemExit(0)
-
-# 3. Copy all tables from SQLite -> PostgreSQL
-TABLES = [
-    "users",
-    "problems",
-    "test_cases",
-    "exams",
-    "exam_problems",
-    "attempts",
-    "code_drafts",
-    "submissions",
-    "proctor_events",
-    "retest_requests",
-    "attempt_history",
-    "audit_logs",
-    "password_resets",
-]
-
-sq = sqlite3.connect(SQLITE_PATH)
-sq.row_factory = sqlite3.Row
-
-with psycopg.connect(DSN) as pg:
-    for tbl in TABLES:
-        rows = sq.execute(f"SELECT * FROM {tbl}").fetchall()
-        if not rows:
-            print(f"  {tbl}: 0 rows")
-            continue
-        cols = rows[0].keys()
-        col_list = ", ".join(cols)
-        placeholders = ", ".join(["%s"] * len(cols))
-        sql = f"INSERT INTO {tbl} ({col_list}) VALUES ({placeholders}) ON CONFLICT DO NOTHING"
-        pg.cursor().executemany(sql, [tuple(r[c] for c in cols) for r in rows])
-        print(f"  {tbl}: copied {len(rows)} row(s)")
-    pg.commit()
-sq.close()
-
-# 4. Remove local SQLite database files
-for ext in ("", "-wal", "-shm"):
-    p = SQLITE_PATH + ext
-    if os.path.exists(p):
-        os.remove(p)
-        print("Removed SQLite file:", p)
-
-print("\nDONE! AvitCseExamHub is now running 100% on local PostgreSQL.")
+if __name__ == "__main__":
+    load_dotenv()
+    p = argparse.ArgumentParser()
+    p.add_argument("source", type=Path)
+    p.add_argument("--apply", action="store_true")
+    args = p.parse_args()
+    migrate(args.source, os.environ["DATABASE_URL"], args.apply)

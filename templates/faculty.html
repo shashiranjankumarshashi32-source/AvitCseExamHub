@@ -5,7 +5,7 @@
   <div class="page-head">
     <div>
       <h1>Faculty &amp; Admin Console</h1>
-      <p>Schedule targeted Python/Java/SQL exams, manage hidden test cases, review retests, and approve staff accounts.</p>
+      <p>Schedule targeted Python/Java/SQL exams, manage hidden test cases, review retests, and approve student accounts.</p>
     </div>
   </div>
 
@@ -35,7 +35,7 @@
           {% for p in problems %}
           <label class="check-row" style="justify-content:space-between;">
             <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <input type="checkbox" class="qb-chk" value="{{ p.id }}" {% if loop.index <= 3 %}checked{% endif %} />
+              <input type="checkbox" class="qb-chk" value="{{ p.id }}" />
               <strong>{{ p.title }}</strong>
               <span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ p.problem_type }}</span>
               <span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span>
@@ -60,15 +60,15 @@
           </select></div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Duration (min)</label><input class="input" type="number" name="duration_minutes" value="45" /></div>
-          <div class="field"><label>Lock on Viol #</label><input class="input" type="number" name="max_violations" value="3" min="2" max="10" /></div>
+          <div class="field"><label>Duration (min)</label><input class="input" type="number" name="duration_minutes" min="10" max="240" required value="45" /></div>
+          <div class="field"><label>Lock on Viol #</label><input class="input" type="number" name="max_violations" value="3" readonly /></div>
         </div>
-        <div class="field"><label>Schedule Start (optional)</label><input class="input" type="datetime-local" name="start_at" /></div>
-        <div class="field"><label>Schedule End (optional)</label><input class="input" type="datetime-local" name="end_at" /></div>
+        <div class="field"><label>Start (IST, optional)</label><input class="input" type="datetime-local" name="start_at" /></div>
+        <div class="field"><label>Hard stop (IST, optional)</label><input class="input" type="datetime-local" name="end_at" /></div>
         <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
           <label class="check-row"><input type="checkbox" name="require_camera" checked /> 🎥 Require Camera</label>
           <label class="check-row"><input type="checkbox" name="require_mic" checked /> 🎤 Require Microphone</label>
-          <label class="check-row"><input type="checkbox" name="show_leaderboard" /> 🏆 Show Leaderboard</label>
+
         </div>
         <button class="btn btn-primary" type="submit" style="width:100%;">⚡ Publish Scheduled Exam</button>
       </form>
@@ -87,7 +87,7 @@
           <td><span class="badge {{ 'b-green' if e.schedule_state=='LIVE' else ('b-indigo' if e.schedule_state=='UPCOMING' else 'b-gray') }}">{{ e.schedule_state }}</span></td>
           <td><span class="badge b-amber">{{ e.max_violations - 1 }} Warn → #{{ e.max_violations }}</span></td>
           <td class="mono">{{ e.attempt_count }}</td>
-          <td class="mono">{{ e.avg_score }} / {{ e.max_score_val }}</td>
+          <td class="mono">{% if e.avg_score is not none %}{{ e.avg_score }} / {{ e.max_score_val }}{% else %}—{% endif %}{% if e.pending %} · Provisional ({{ e.pending }} pending){% endif %}</td>
           <td><span class="badge {{ 'b-red' if e.violations_sum else 'b-green' }}">{{ e.violations_sum }} viol(s)</span></td>
           <td style="text-align:right;white-space:nowrap;">
             <a class="btn btn-primary btn-sm" href="{{ url_for('views.faculty_exam_results', exam_id=e.id) }}">📊 Results &amp; Analysis</a>
@@ -140,7 +140,7 @@
         {% for p in problems %}
         <tr data-type="{{ p.problem_type }}" data-diff="{{ p.difficulty }}">
           <td><span class="badge {{ 'b-indigo' if p.problem_type=='SQL' else 'b-green' }}">{{ p.problem_type }}</span></td>
-          <td><strong>{{ p.title }}</strong></td>
+          <td><strong>{{ p.title }}</strong> <small>{{ "Practice" if p.is_practice_visible else "Exam only" }}</small></td>
           <td style="color:var(--muted);">{{ p.topic }}</td>
           <td><span class="badge {{ 'b-green' if p.difficulty=='Easy' else ('b-red' if p.difficulty=='Hard' else 'b-amber') }}">{{ p.difficulty }}</span></td>
           <td class="mono">{{ p.points }} pts</td>
@@ -148,7 +148,7 @@
           {% if current_user.role == 'ADMIN' %}
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-xs" onclick="openProbEditor('{{ p.id }}')">Edit</button>
-            <button class="btn btn-danger btn-xs" onclick="deleteProblem('{{ p.id }}', '{{ p.title|e }}')">Delete</button>
+            <button class="btn btn-danger btn-xs" onclick="deleteProblem('{{ p.id }}',this.dataset.title)" data-title="{{ p.title|e }}">Delete</button>
           </td>
           {% endif %}
         </tr>
@@ -203,7 +203,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a class="btn btn-outline btn-sm" href="{{ url_for('views.practice_list') }}" target="_blank">Open Problems ↗</a>
-            <button type="button" class="btn btn-success" id="btn-import-paper">✓ Publish Selected to Problems</button>
+            <label><input id="paper-public" type="checkbox"> Include in practice</label><button type="button" class="btn btn-success" id="btn-import-paper">✓ Publish Selected to Problems</button>
           </div>
         </div>
         <div id="paper-preview-list" style="display:flex;flex-direction:column;gap:12px;"></div>
@@ -291,6 +291,8 @@
     e.preventDefault();
     const f = e.target;
     const pids = Array.from(document.querySelectorAll('.qb-chk:checked')).map((c) => c.value);
+    if (!pids.length) return pyToast('Select at least one question.', 'err');
+    if (!confirm(`Publish ${pids.length} questions for ${f.target_dept.value || 'ALL'} · semester ${f.target_semester.value || 'ALL'} · ${f.duration_minutes.value} minutes?`)) return;
     const res = await fetch('/api/faculty/exams/quick-build', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -298,7 +300,7 @@
         max_violations: Number(f.max_violations.value) || 3,
         target_dept: f.target_dept.value, target_semester: f.target_semester.value,
         start_at: f.start_at.value || null, end_at: f.end_at.value || null,
-        require_camera: f.require_camera.checked, require_mic: f.require_mic.checked, show_leaderboard: f.show_leaderboard.checked,
+        require_camera: f.require_camera.checked, require_mic: f.require_mic.checked,
       }),
     });
     const d = await res.json();
@@ -331,6 +333,7 @@
             <button class="btn btn-outline btn-sm" onclick="document.getElementById('prob-modal-root').innerHTML=''">✕</button>
           </div>
           <form id="prob-modal-form">
+            <label><input type="checkbox" name="practice" ${prob?.is_practice_visible ? 'checked':''}> Also publish in student practice</label>
             <div class="grid-3">
               <div class="field"><label>Title *</label><input class="input" name="title" value="${esc(prob?.title || '')}" required /></div>
               <div class="field"><label>Track</label><select class="select" name="problem_type" id="pm-type">
@@ -381,7 +384,7 @@
         title: f.title.value, problem_type: f.problem_type.value, difficulty: f.difficulty.value,
         topic: f.topic.value, points: Number(f.points.value), description: f.description.value,
         input_format: f.input_format.value, output_format: f.output_format.value,
-        sql_schema: f.sql_schema.value, test_cases: modalTests,
+        sql_schema: f.sql_schema.value, test_cases: modalTests, is_practice_visible:f.practice.checked,
       };
       const url = prob ? `/api/faculty/problems/${prob.id}` : '/api/faculty/problems';
       const method = prob ? 'PUT' : 'POST';
@@ -424,11 +427,12 @@
   };
   window.delExam = async (id) => {
     if (!confirm('Delete this exam?')) return;
-    await fetch(`/api/faculty/exams/${id}`, { method: 'DELETE' }); location.reload();
+    const r=await fetch(`/api/faculty/exams/${id}`, {method:'DELETE'}); if (!r.ok) return pyToast((await r.json()).error,'err'); location.reload();
   };
   window.decideRetest = async (id, action) => {
-    const note = prompt(`Optional note for ${action}:`) || '';
-    await fetch(`/api/faculty/retests/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ faculty_note: note }) });
+    const note = prompt(`Optional note for ${action}:`);
+    if (note === null) return;
+    const r=await fetch(`/api/faculty/retests/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ faculty_note: note }) }); if (!r.ok) return pyToast((await r.json()).error,'err');
     location.reload();
   };
   window.decideStu = async (id, action) => {
@@ -543,7 +547,7 @@
     try {
       const res = await fetch('/api/faculty/paper/import', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questions: picked }),
+        body: JSON.stringify({ questions: picked, is_practice_visible:document.getElementById('paper-public').checked }),
       });
       const d = await res.json();
       if (!res.ok) return pyToast(d.error || 'Import failed', 'err');

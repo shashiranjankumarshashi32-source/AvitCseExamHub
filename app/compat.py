@@ -1,11 +1,12 @@
 """FastAPI/Starlette request, session, template, and response helpers."""
+
 from __future__ import annotations
 
 import json
 import os
 import re
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -25,7 +26,9 @@ def _fmt_dt(val: str | None) -> str:
         return "—"
     try:
         dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
-        return dt.astimezone().strftime("%b %d, %I:%M %p")
+        return dt.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime(
+            "%b %d, %I:%M %p IST"
+        )
     except Exception:
         return str(val)
 
@@ -52,6 +55,14 @@ def _initials(name: str | None) -> str:
     return (parts[0][0] + parts[-1][0]).upper()
 
 
+def fmt_dur(seconds):
+    if seconds is None:
+        return "—"
+    hours, tail = divmod(max(0, int(seconds)), 3600)
+    return f"{hours:02}:{tail//60:02}:{tail%60:02}"
+
+
+templates.env.filters["fmt_dur"] = fmt_dur
 templates.env.filters["fmt_dt"] = _fmt_dt
 templates.env.filters["fmt_md"] = _fmt_md
 templates.env.filters["initials"] = _initials
@@ -178,8 +189,14 @@ def redirect(location: str, code: int = 302) -> RedirectResponse:
 
 def render_template(template_name: str, **context: Any) -> HTMLResponse:
     from .auth import current_user
+
     req = _req_ctx.get()
-    ctx = {"request": req, "current_user": current_user(), **context}
+    ctx = {
+        "active_page": "views." + req.scope["endpoint"].__name__,
+        "request": req,
+        "current_user": current_user(),
+        **context,
+    }
     return templates.TemplateResponse(req, template_name, ctx)
 
 
@@ -199,7 +216,7 @@ class Blueprint:
         fa_path = re.sub(r"<(?:[^:>]+:)?([^>]+)>", r"{\1}", path)
         _ENDPOINT_PATHS[f"{self.name}.{fn.__name__}"] = fa_path
 
-        async def endpoint(req: Request):
+        def dispatch(req: Request):
             # Path params are passed as **req.path_params
             res = fn(**req.path_params)
             if isinstance(res, tuple) and len(res) == 2:
@@ -213,6 +230,49 @@ class Blueprint:
             if isinstance(res, str):
                 return HTMLResponse(content=res)
             return JSONResponse(content=res)
+
+        def endpoint(req: Request):
+            # Run the complete sync transaction and its cleanup on one worker thread.
+            from .db import close_db
+            from .judge import JudgeUnavailable
+            import sqlite3
+            import psycopg
+
+            try:
+                return dispatch(req)
+            except JudgeUnavailable:
+                return JSONResponse(
+                    {
+                        "error": "Grader unavailable. Your saved work is retained. Retry shortly."
+                    },
+                    503,
+                )
+            except (sqlite3.IntegrityError, psycopg.IntegrityError):
+                return JSONResponse(
+                    {
+                        "error": "Record conflicts with existing data. Refresh and retry."
+                    },
+                    409,
+                )
+            except (sqlite3.OperationalError, psycopg.OperationalError):
+                import logging
+
+                logging.error("Storage unavailable for %s", fn.__name__)
+                return JSONResponse(
+                    {"error": "Storage temporarily unavailable. Retry shortly."}, 503
+                )
+            except (ValueError, TypeError, OverflowError):
+                import logging
+
+                logging.info("Invalid parameters in %s", fn.__name__)
+                return JSONResponse(
+                    {
+                        "error": "Invalid data. Check field types, dates and numeric limits."
+                    },
+                    422,
+                )
+            finally:
+                close_db()
 
         endpoint.__name__ = fn.__name__
         self.router.add_api_route(fa_path, endpoint, methods=methods)

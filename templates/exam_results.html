@@ -18,10 +18,16 @@
   </div>
 
   <div class="kpi-grid">
+    <div role="status" class="card" style="grid-column:1/-1">
+      <strong>{{ 'Provisional results' if analysis.pending else 'Results' }}</strong> · {{ attempts|length }} completed · {{ analysis.pending }} pending.
+      Scores and ranks include completed attempts only. Violation totals include all attempts.
+    </div>
     <div class="kpi"><span>Total Attempts</span><strong>{{ analysis.total_attempts }}</strong></div>
+    {% if attempts %}
     <div class="kpi"><span>Average Score</span><strong style="color:var(--primary);">{{ analysis.avg_score }} <small style="font-size:12px;color:var(--muted);">({{ analysis.avg_pct }}%)</small></strong></div>
     <div class="kpi"><span>Highest / Lowest</span><strong style="color:var(--accent);">{{ analysis.max_score }} <span style="color:var(--muted);font-weight:400;">/</span> {{ analysis.min_score }}</strong></div>
     <div class="kpi"><span>Pass Rate (≥40%)</span><strong style="color:{{ 'var(--accent)' if analysis.pass_rate>=50 else 'var(--warn)' }};">{{ analysis.pass_rate }}%</strong></div>
+    {% endif %}
     <div class="kpi"><span>Total Violations</span><strong style="color:{{ 'var(--danger)' if analysis.total_violations else 'var(--accent)' }};">{{ analysis.total_violations }}</strong></div>
     <div class="kpi"><span>Flagged / Locked</span><strong style="color:{{ 'var(--danger)' if analysis.flagged_count else 'var(--muted)' }};">{{ analysis.flagged_count }}</strong></div>
   </div>
@@ -29,11 +35,12 @@
   <div class="subtabs">
     <button class="subtab active" data-rt="analysis">📊 Result Analysis</button>
     <button class="subtab" data-rt="leaderboard">🏆 Leaderboard ({{ attempts | length }})</button>
-    <button class="subtab" data-rt="details">📋 Student Results &amp; Violations ({{ attempts | length }})</button>
+    <button class="subtab" data-rt="details">📋 Student Results &amp; Violations ({{ all_attempts | length }})</button>
   </div>
 
   <!-- RESULT ANALYSIS -->
   <section id="rt-analysis">
+    {% if attempts %}
     <div class="grid-2" style="align-items:start;margin-bottom:16px;">
       <div class="card">
         <h3 style="margin:0 0 12px;">Score Distribution</h3>
@@ -101,6 +108,7 @@
         </tbody>
       </table></div>
     </div>
+    {% else %}<p>No completed attempts yet.</p>{% endif %}
   </section>
 
   <!-- LEADERBOARD -->
@@ -113,7 +121,7 @@
           <td class="mono"><strong>{% if a.rank==1 %}🥇 1{% elif a.rank==2 %}🥈 2{% elif a.rank==3 %}🥉 3{% else %}#{{ a.rank }}{% endif %}</strong></td>
           <td class="mono"><strong>{{ a.display_id }}</strong></td>
           <td>{{ a.department }} · S{{ a.semester }}</td>
-          <td class="mono"><strong>{{ a.total_score }} / {{ a.max_score }}</strong></td>
+          <td class="mono"><strong>{% if a.status=='GRADING' %}Pending{% else %}{{ a.total_score }} / {{ a.max_score }}{% endif %}</strong></td>
           <td class="mono">{{ a.pct }}%</td>
           <td><span class="badge {{ 'b-red' if a.violation_count >= exam.max_violations else ('b-amber' if a.violation_count > 0 else 'b-green') }}">{{ a.violation_count }} / {{ exam.max_violations }}</span></td>
           <td class="mono">{{ a.duration_sec | fmt_dur }}</td>
@@ -131,12 +139,12 @@
     <div class="table-wrap"><table>
       <thead><tr><th>Candidate ID</th><th>Dept / Sem</th><th>Status</th><th>Score</th><th>Violations</th><th>Noise Alerts</th><th>Started</th><th>Submitted</th><th>Reason / Notes</th></tr></thead>
       <tbody>
-        {% for a in attempts %}
+        {% for a in all_attempts %}
         <tr>
           <td class="mono"><strong>{{ a.display_id }}</strong></td>
           <td>{{ a.department }} · S{{ a.semester }}</td>
           <td><span class="badge {{ 'b-green' if a.status=='SUBMITTED' else ('b-indigo' if a.status=='IN_PROGRESS' else 'b-red') }}">{{ a.status }}</span></td>
-          <td class="mono">{{ a.total_score }} / {{ a.max_score }} ({{ a.pct }}%)</td>
+          <td class="mono">{% if a.status in ['GRADING','IN_PROGRESS'] %}Pending{% else %}{{ a.total_score }} / {{ a.max_score }} ({{ a.pct }}%){% endif %}</td>
           <td><span class="badge {{ 'b-red' if a.violation_count >= exam.max_violations else ('b-amber' if a.violation_count > 0 else 'b-green') }}">{{ a.violation_count }} violation(s)</span></td>
           <td class="mono">{{ a.noise_alerts or 0 }}</td>
           <td style="font-size:12px;color:var(--muted);">{{ a.started_at | fmt_dt }}</td>

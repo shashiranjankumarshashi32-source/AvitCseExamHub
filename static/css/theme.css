@@ -343,3 +343,9 @@ tr:last-child td { border-bottom: none; }
   .ide-right { min-height: 460px; }
   .ide-console-head { height: auto; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
 }
+
+@media (max-width: 768px) {
+  .topbar > div:first-child { flex-wrap:wrap; max-width:100%; min-width:0; }
+  .topbar > div, .grid-2 > *, .card { min-width:0; }
+  .topbar nav { flex-wrap:wrap; max-width:100%; }
+}

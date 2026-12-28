@@ -7,7 +7,7 @@
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
       <div class="brand-badge" style="width:28px;height:28px;font-size:11px;">&lt;/&gt;</div>
       <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;">{{ exam.title }}</strong>
-      <span id="save-state" style="font-size:11px;color:#94a3b8;">Auto-save ready</span>
+      <span id="save-state" role="status" aria-live="polite" style="font-size:11px;color:#94a3b8;">Auto-save ready</span>
     </div>
     <div id="q-nav" style="display:flex;gap:5px;overflow-x:auto;"></div>
     <div style="display:flex;align-items:center;gap:8px;">
@@ -137,14 +137,47 @@
     body.innerHTML = html;
   }
 
-  async function saveDraft(pid, lang, code) {
-    const res = await fetch(`/api/attempts/${ATTEMPT.id}/draft`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ problem_id: pid, language: lang, code }),
-    });
-    if (res.status === 403) location.reload();
-    else document.getElementById('save-state').textContent = '✓ Saved';
+  const pending = new Map();
+  let saving = null, finishing = false;
+  const saveLabel = document.getElementById('save-state');
+  function queueDraft(pid, language, code) {
+    pending.set(pid + ':' + language, {problem_id:pid,language,code});
+    saveLabel.textContent = 'Changes pending…';
+    clearTimeout(saveTimer);
+    if (EXPIRES_MS - Date.now() - SERVER_OFFSET <= 10000) {
+      void flushDrafts();
+      return;
+    }
+    saveTimer = setTimeout(flushDrafts, 650);
   }
+  function flushDrafts() {
+    if (saving) return saving;
+    clearTimeout(saveTimer);
+    saving = (async () => {
+      try {
+        while (pending.size) {
+          const [key, draft] = pending.entries().next().value;
+          saveLabel.textContent = 'Saving…';
+          const r = await fetch('/api/attempts/'+ATTEMPT.id+'/draft', {
+            method:'PUT',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(draft),signal:AbortSignal.timeout(12000)
+          });
+          if (r.status===403) {proctor.stop(); location.reload(); return false;}
+          if (!r.ok || !(await r.json()).ok) throw Error('Draft not confirmed');
+          if (pending.get(key)===draft) pending.delete(key);
+        }
+        saveLabel.textContent = '✓ Saved';
+        return true;
+      } catch {
+        saveLabel.textContent = 'Not saved • Retrying…';
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushDrafts, 4000);
+        return false;
+      }
+    })().finally(()=>{ saving=null; });
+    return saving;
+  }
+  window.addEventListener('online',flushDrafts);
 
   async function doRun() {
     const p = PROBLEMS[curIdx];
@@ -152,6 +185,7 @@
     if (ctab === 'cus') body.custom_input = document.getElementById('cus-in')?.value || '';
     const r = await fetch(`/api/attempts/${ATTEMPT.id}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (r.status === 403) return location.reload();
+    if (!r.ok) return pyToast((await r.json()).error || "Please retry.", "err");
     lastRun = (await r.json()).run; ctab = 'res'; renderConsole();
   }
 
@@ -163,6 +197,7 @@
       body: JSON.stringify({ problem_id: p.id, language: curLang, code: editor.getValue(), time_taken_sec: elapsed }),
     });
     if (r.status === 403) return location.reload();
+    if (!r.ok) return pyToast((await r.json()).error || "Please retry.", "err");
     lastRun = (await r.json()).submission; ctab = 'res'; renderConsole();
     pyToast(`${lastRun.status}: ${lastRun.score}/${lastRun.max_score}`, lastRun.status === 'ACCEPTED' ? 'ok' : 'warn');
   }
@@ -173,31 +208,42 @@
     onChange: (val) => {
       const pid = PROBLEMS[curIdx].id;
       (DRAFTS[pid] = DRAFTS[pid] || {})[curLang] = val;
-      document.getElementById('save-state').textContent = 'Saving…';
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => saveDraft(pid, curLang, val), 900);
+      queueDraft(pid,curLang,val);
     },
   });
 
   document.getElementById('lang-sel').addEventListener('change', (e) => { curLang = e.target.value; editor.setLanguage(curLang); editor.setValue(getCode(PROBLEMS[curIdx].id, curLang)); });
   document.getElementById('btn-run').addEventListener('click', doRun);
   document.getElementById('btn-submit').addEventListener('click', doSubmit);
-  document.getElementById('btn-reset').addEventListener('click', () => editor.setValue((PROBLEMS[curIdx].starter_code || {})[curLang] || ''));
+  document.getElementById('btn-reset').addEventListener('click', () => { if (finishing) return; editor.setValue((PROBLEMS[curIdx].starter_code || {})[curLang] || ''); editor.onChange(editor.getValue()); });
   document.querySelectorAll('.ctab').forEach((b) => b.addEventListener('click', () => { ctab = b.dataset.ct; renderConsole(); }));
 
   document.getElementById('btn-finish').addEventListener('click', async () => {
-    if (!confirm('Submit and finish your exam?')) return;
-    proctor.stop();
-    await saveDraft(PROBLEMS[curIdx].id, curLang, editor.getValue());
-    await fetch(`/api/attempts/${ATTEMPT.id}/finish`, { method: 'POST' });
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    location.reload();
+    if (finishing || !confirm('Submit and finish your exam?')) return;
+    finishing=true;
+    const button=document.getElementById('btn-finish');
+    button.disabled=true;
+    editor.ta.readOnly=true;
+    try {
+      queueDraft(PROBLEMS[curIdx].id,curLang,editor.getValue());
+      if (!await flushDrafts()) throw Error("Wait for saved changes and retry.");
+      const r=await fetch('/api/attempts/'+ATTEMPT.id+'/finish',{method:'POST'});
+      if (!r.ok || !(await r.json()).attempt) throw Error("No submission receipt. Retry.");
+      proctor.stop();
+      if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+      location.reload();
+    } catch(e) {
+      pyToast(e.message || 'Submission not confirmed. Retry.', 'err');
+      finishing=false;
+      button.disabled=false;
+      editor.ta.readOnly=false;
+    }
   });
 
   const fmt = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; const p = (n) => String(n).padStart(2, '0'); return h ? `${p(h)}:${p(m)}:${p(r)}` : `${p(m)}:${p(r)}`; };
   const timerId = setInterval(async () => {
     const now = Date.now() + SERVER_OFFSET;
-    const rem = Math.max(0, Math.round((EXPIRES_MS - now) / 1000));
+    const rem = Math.max(0, Math.ceil((EXPIRES_MS - now) / 1000));
     const el = Math.max(0, Math.round((now - STARTED_MS) / 1000));
     const tb = document.getElementById('timer-box');
     tb.textContent = `⏱ ${fmt(rem)}`;
@@ -205,6 +251,8 @@
     document.getElementById('elapsed-box').textContent = `⌛ ${fmt(el)}`;
     if (rem <= 0) {
       clearInterval(timerId);
+      editor.ta.readOnly = true;
+      if (saving) await saving;
       try { proctor.stop(); } catch (_) {}
       try { await fetch(`/api/attempts/${ATTEMPT.id}/heartbeat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
       location.reload();

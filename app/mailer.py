@@ -1,10 +1,14 @@
 """Lightweight background SMTP mailer for AvitCseExamHub (zero external dependencies)."""
+
 from __future__ import annotations
 
 import html
 import os
 import smtplib
-import threading
+import logging, ssl
+from concurrent.futures import ThreadPoolExecutor
+
+_executor = ThreadPoolExecutor(max_workers=4)
 from email.message import EmailMessage
 
 
@@ -13,10 +17,14 @@ def _send_async(to_email: str, subject: str, html_body: str, text_body: str) -> 
     user = os.environ.get("SMTP_USER", "").strip()
     pw = os.environ.get("SMTP_PASS", "").strip()
     port = int(os.environ.get("SMTP_PORT", "587") or 587)
-    sender = os.environ.get("SMTP_FROM", "").strip() or user or "noreply@avitcseexamhub.local"
+    sender = (
+        os.environ.get("SMTP_FROM", "").strip()
+        or user
+        or "noreply@avitcseexamhub.local"
+    )
 
     if not host or not user or not pw:
-        print(f"[MAILER-DRYRUN] To: {to_email} | Subject: {subject}")
+        logging.info("SMTP disabled")
         return
 
     def _worker():
@@ -29,15 +37,14 @@ def _send_async(to_email: str, subject: str, html_body: str, text_body: str) -> 
             msg.add_alternative(html_body, subtype="html")
             with smtplib.SMTP(host, port, timeout=12) as srv:
                 srv.ehlo()
-                if port == 587:
-                    srv.starttls()
-                    srv.ehlo()
+                srv.starttls(context=ssl.create_default_context())
+                srv.ehlo()
                 srv.login(user, pw)
                 srv.send_message(msg)
         except Exception as exc:
-            print(f"[MAILER-ERROR] Failed to send '{subject}' to {to_email}: {exc}")
+            logging.error("Mail delivery failed (%s)", type(exc).__name__)
 
-    threading.Thread(target=_worker, daemon=True).start()
+    _executor.submit(_worker)
 
 
 def send_welcome_email(to_email: str, name: str, role: str, unique_id: str) -> None:

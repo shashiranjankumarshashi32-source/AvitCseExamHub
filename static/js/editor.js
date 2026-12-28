@@ -49,6 +49,7 @@
       host.innerHTML = '';
       host.appendChild(this.root);
 
+      this.ta.setAttribute('aria-label','Code editor. Press Escape then Tab to leave.');
       this.ta.addEventListener('input', () => { this.sync(); this.onChange(this.ta.value); });
       ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => {
         this.ta.addEventListener(ev, (e) => {
@@ -59,6 +60,9 @@
       this.stack.addEventListener('scroll', () => { this.gutter.scrollTop = this.stack.scrollTop; });
       this.ta.addEventListener('keydown', (e) => {
         if ((e.altKey && e.key.toLowerCase() === 'r') || (e.ctrlKey && e.key === 'Enter')) { e.preventDefault(); this.onRun(); return; }
+        if (this.ta.readOnly) return;
+        if (e.key === 'Escape') { this.releaseTab=true; return; }
+        if (e.key === 'Tab' && (this.releaseTab || e.shiftKey)) { this.releaseTab=false; return; }
         if (e.key === 'Tab') { e.preventDefault(); this.ta.setRangeText('    ', this.ta.selectionStart, this.ta.selectionEnd, 'end'); this.sync(); this.onChange(this.ta.value); }
         else if (e.key === 'Enter') {
           e.preventDefault();

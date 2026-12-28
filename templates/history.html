@@ -13,11 +13,11 @@
         <tr>
           <td><strong>{{ a.exam_title }}</strong></td>
           <td><span class="badge {{ 'b-green' if a.status=='SUBMITTED' else ('b-red' if 'CANCEL' in a.status or 'TERM' in a.status else 'b-amber') }}">{{ a.status }}</span></td>
-          <td class="mono"><strong>{{ a.total_score }}</strong> / {{ a.max_score }}</td>
+          <td class="mono">{% if a.status in ['GRADING','IN_PROGRESS'] %}Pending{% else %}<strong>{{ a.total_score }}</strong> / {{ a.max_score }}{% endif %}</td>
           <td class="mono">{{ a.violation_count }}</td>
           <td>{% if a.retest_status %}<span class="badge {{ 'b-amber' if a.retest_status=='PENDING' else ('b-green' if a.retest_status=='APPROVED' else 'b-red') }}">{{ a.retest_status }}</span>{% else %}—{% endif %}</td>
           <td style="font-size:12px;color:var(--muted);">{{ a.submitted_at | fmt_dt }}</td>
-          <td><a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=a.id) }}">{{ 'Resume' if a.status=='IN_PROGRESS' else 'View / Retest' }}</a></td>
+          <td><a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=a.id) }}">{{ 'Resume' if a.status=='IN_PROGRESS' else ('View receipt' if a.status=='GRADING' else 'View / Retest') }}</a></td>
         </tr>
         {% else %}
         <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">No exam attempts yet.</td></tr>

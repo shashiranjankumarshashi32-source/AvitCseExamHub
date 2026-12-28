@@ -1,0 +1,14 @@
+**
+!app/
+!app/*.py
+!app/routes/
+!app/routes/*.py
+!templates/
+!templates/*.html
+!static/
+!static/**
+!judge/
+!judge/entry.py
+!requirements.txt
+!run.py
+!manage.py

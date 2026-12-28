@@ -125,6 +125,7 @@
   const PROB = {{ problem | tojson }};
   let SUBS = {{ submissions | tojson }};
   let curLang = document.getElementById('lang-sel').value;
+  let customInput = PROB.sample_tests[0]?.input || '';
   let ctab = 'res', lastRun = null, startedAt = Date.now(), lbCache = null;
   const localDrafts = {};
   const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -154,7 +155,8 @@
       if (b.dataset.ct === 'subs') b.textContent = `Past Submissions (${SUBS.length})`;
     });
     if (ctab === 'cus') {
-      body.innerHTML = `<textarea id="cus-in" class="io-pre" style="width:100%;height:110px;">${esc(PROB.sample_tests[0]?.input || '')}</textarea>`;
+      body.innerHTML = `<textarea id="cus-in" class="io-pre" style="width:100%;height:110px;">${esc(customInput)}</textarea>`;
+      document.getElementById('cus-in').oninput = e => { customInput = e.target.value; };
     } else if (ctab === 'subs') {
       body.innerHTML = SUBS.length ? `<table class="sql-tbl"><thead><tr><th>Lang</th><th>Status</th><th>Score</th><th>Solve Time</th><th>Code</th></tr></thead><tbody>${SUBS.map((s, i) => `<tr><td>${esc(s.language)}</td><td>${esc(s.status)}</td><td>${s.score}/${s.max_score}</td><td>${s.time_taken_sec ? fmt(s.time_taken_sec) : '—'}</td><td><button class="btn btn-sm btn-outline" style="color:#e2e8f0;background:#1e293b;border-color:#475569;" onclick="viewSub(${i})">View / Load</button></td></tr>`).join('')}</tbody></table>` : 'No past submissions yet.';
     } else if (ctab === 'lb') {

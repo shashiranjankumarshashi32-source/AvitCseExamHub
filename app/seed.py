@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from .auth import hash_password
+
 from .db import get_db, new_id, now_iso
 from .question_bank_extra import get_extra_problems
 from .runner import auto_generate_starter
@@ -655,27 +655,7 @@ INSERT INTO Students VALUES (5, 'Dev', 'IT', 72);""",
 def seed_database() -> None:
     db = get_db()
     ts = now_iso()
-    fac_id = "usr_faculty_01"
-
-    if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
-        db.executemany(
-            """INSERT OR IGNORE INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)""",
-            [
-                ("usr_admin_01", "Master Administrator", "avitcse@avit.ac.in", hash_password("AvitCse@123"), "ADMIN", "ADMIN-01", "9800000000", "ADMIN", "-", ts),
-                (fac_id, "Dr. Rajesh Sharma", "faculty@college.edu", hash_password("Admin@123"), "FACULTY", "FAC-CSE-01", "9800000001", "CSE", "-", ts),
-                ("usr_student_01", "Aarav Verma", "student@college.edu", hash_password("Student@123"), "STUDENT", "REG2026001", "9800000011", "CSE", "4", ts),
-                ("usr_student_02", "Priya Patel", "priya@college.edu", hash_password("Student@123"), "STUDENT", "REG2026002", "9800000012", "CSE", "4", ts),
-                ("usr_student_03", "Rohan Gupta", "rohan@college.edu", hash_password("Student@123"), "STUDENT", "REG2026003", "9800000013", "IT", "4", ts),
-            ],
-        )
-    elif not db.execute("SELECT id FROM users WHERE role='ADMIN'").fetchone():
-        db.execute(
-            """INSERT INTO users (id, name, email, password_hash, role, roll_no, mobile, department, semester, account_status, created_at)
-               VALUES (?, ?, ?, ?, 'ADMIN', 'ADMIN-01', '9800000000', 'ADMIN', '-', 'ACTIVE', ?)""",
-            ("usr_admin_01", "Master Administrator", "avitcse@avit.ac.in", hash_password("AvitCse@123"), ts),
-        )
-
+    fac_id = None
     for p in _curated_problems() + get_extra_problems():
         exists = db.execute("SELECT id FROM problems WHERE id = ?", (p["id"],)).fetchone()
         if not exists:
@@ -699,85 +679,4 @@ def seed_database() -> None:
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (new_id("tc"), p["id"], inp, exp, is_s, expl, w, idx),
                 )
-        elif p["id"] == "prob_best_time_stock":
-            # Upgrade existing Best Time to Buy & Sell Stock metadata + sample explanations without touching submissions
-            db.execute(
-                """UPDATE problems
-                   SET description = ?, input_format = ?, output_format = ?, constraints = ?, updated_at = ?
-                   WHERE id = ?""",
-                (p["description"], p["input_format"], p["output_format"], p["constraints"], ts, p["id"]),
-            )
-            for idx, (inp, exp, is_s, expl, w) in enumerate(p["tests"]):
-                if is_s and expl:
-                    db.execute(
-                        "UPDATE test_cases SET explanation = ? WHERE problem_id = ? AND sort_order = ? AND is_sample = 1",
-                        (expl, p["id"], idx),
-                    )
-        # Refresh starter_code_json to comment-only guidance for existing seeded problems
-        starter = auto_generate_starter(p["problem_type"], p["title"], p["topic"], p.get("sql_schema", ""))
-        db.execute("UPDATE problems SET starter_code_json = ? WHERE id = ?", (json.dumps(starter), p["id"]))
-
-    if db.execute("SELECT COUNT(*) FROM exams").fetchone()[0] == 0:
-        # 1. Live exam (2 warnings -> lock on 3rd)
-        ex1 = "exam_dsa_mid_2026"
-        db.execute(
-            """INSERT INTO exams (
-                id, title, description, instructions, duration_minutes, start_at, end_at, status,
-                allowed_languages_json, proctoring_enabled, max_violations, require_fullscreen,
-                require_camera, require_mic, block_copy_paste, block_devtools, show_leaderboard,
-                show_results, created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 60, NULL, NULL, 'PUBLISHED', ?, 1, 3, 1, 1, 1, 1, 1, 0, 1, ?, ?, ?)""",
-            (
-                ex1,
-                "Mid-Semester DSA + SQL Lab Exam",
-                "Python, Java & SQL assessment with Camera/Mic monitoring. 2 warnings allowed; locked on 3rd violation.",
-                "1. Stay inside fullscreen mode.\n2. You receive 2 warnings for tab switch or fullscreen exit; 3rd violation locks & auto-submits.\n3. Keep Camera & Microphone active.",
-                json.dumps(["python", "java", "sql"]), fac_id, ts, ts,
-            ),
-        )
-        for i, pid in enumerate(["prob_two_sum", "prob_max_subarray", "prob_sql_high_scorers"]):
-            db.execute("INSERT INTO exam_problems VALUES (?, ?, NULL, ?)", (ex1, pid, i))
-
-        # 2. Scheduled upcoming exam (starts in 2 hours)
-        ex2 = "exam_sql_sched"
-        start_future = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat().replace("+00:00", "Z")
-        end_future = (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat().replace("+00:00", "Z")
-        db.execute(
-            """INSERT INTO exams (
-                id, title, description, instructions, duration_minutes, start_at, end_at, status,
-                allowed_languages_json, proctoring_enabled, max_violations, require_fullscreen,
-                require_camera, require_mic, block_copy_paste, block_devtools, show_leaderboard,
-                show_results, created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 45, ?, ?, 'PUBLISHED', ?, 1, 3, 1, 1, 1, 1, 1, 1, 1, ?, ?, ?)""",
-            (
-                ex2,
-                "DBMS SQL Practical (Scheduled)",
-                "Upcoming scheduled SQL assessment covering SELECT, subqueries, and window functions.",
-                "Starts automatically at the scheduled time.",
-                start_future, end_future, json.dumps(["sql"]), fac_id, ts, ts,
-            ),
-        )
-        for i, pid in enumerate(["prob_sql_high_scorers", "prob_sql_second_salary", "prob_sql_dept_top_earner"]):
-            db.execute("INSERT INTO exam_problems VALUES (?, ?, NULL, ?)", (ex2, pid, i))
-
-        # 3. Open practice contest
-        ex3 = "exam_open_prac"
-        db.execute(
-            """INSERT INTO exams (
-                id, title, description, instructions, duration_minutes, start_at, end_at, status,
-                allowed_languages_json, proctoring_enabled, max_violations, require_fullscreen,
-                require_camera, require_mic, block_copy_paste, block_devtools, show_leaderboard,
-                show_results, created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 90, NULL, NULL, 'PUBLISHED', ?, 0, 99, 0, 0, 0, 0, 0, 1, 1, ?, ?, ?)""",
-            (
-                ex3,
-                "Python, Java & SQL Open Contest",
-                "Unproctored practice contest with live leaderboard.",
-                "Practice mode — no camera, mic, or tab-switch lock.",
-                json.dumps(["python", "java", "sql"]), fac_id, ts, ts,
-            ),
-        )
-        for i, pid in enumerate(["prob_two_sum", "prob_best_time_stock", "prob_coin_change", "prob_sql_missing_submissions"]):
-            db.execute("INSERT INTO exam_problems VALUES (?, ?, NULL, ?)", (ex3, pid, i))
-
     db.commit()

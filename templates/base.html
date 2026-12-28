@@ -25,15 +25,15 @@
       </a>
       <nav class="nav">
         {% if current_user.role == 'ADMIN' %}
-          <a href="{{ url_for('views.admin_portal') }}" class="{{ 'active' if request.endpoint == 'views.admin_portal' }}">Admin Portal</a>
+          <a href="{{ url_for('views.admin_portal') }}" class="{{ 'active' if active_page == 'views.admin_portal' }}">Admin Portal</a>
         {% endif %}
         {% if current_user.role in ('FACULTY', 'ADMIN') %}
-          <a href="{{ url_for('views.faculty_overview') }}" class="{{ 'active' if request.endpoint in ('views.faculty_overview','views.faculty_monitor','views.faculty_exam_results') }}">Faculty Console</a>
+          <a href="{{ url_for('views.faculty_overview') }}" class="{{ 'active' if active_page in ('views.faculty_overview','views.faculty_monitor','views.faculty_exam_results') }}">Faculty Console</a>
         {% endif %}
-        <a href="{{ url_for('views.dashboard') }}" class="{{ 'active' if request.endpoint == 'views.dashboard' }}">Scheduled Exams</a>
-        <a href="{{ url_for('views.practice_list') }}" class="{{ 'active' if request.endpoint in ('views.practice_list','views.practice_ide') }}">Problems</a>
+        <a href="{{ url_for('views.dashboard') }}" class="{{ 'active' if active_page == 'views.dashboard' }}">Scheduled Exams</a>
+        <a href="{{ url_for('views.practice_list') }}" class="{{ 'active' if active_page in ('views.practice_list','views.practice_ide') }}">Problems</a>
         {% if current_user.role == 'STUDENT' %}
-          <a href="{{ url_for('views.history') }}" class="{{ 'active' if request.endpoint == 'views.history' }}">My Results</a>
+          <a href="{{ url_for('views.history') }}" class="{{ 'active' if active_page == 'views.history' }}">My Results</a>
         {% endif %}
       </nav>
     </div>
@@ -89,7 +89,7 @@
             {% endif %}
             <a href="{{ url_for('views.practice_list') }}" style="padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--text);font-size:13px;">💻 Problems</a>
             <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-            <a href="{{ url_for('views.logout_page') }}" style="padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--danger);font-weight:600;font-size:13px;">🚪 Sign Out</a>
+            <a href="/auth" onclick="event.preventDefault(); fetch('/api/auth/logout',{method:'POST'}).then(r=>{if(r.ok) location.replace('/auth')})" style="padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--danger);font-weight:600;font-size:13px;">🚪 Sign Out</a>
           </div>
         </div>
       </div>
@@ -129,6 +129,13 @@
         }
       });
     })();
+  </script>
+  <script>
+    document.querySelectorAll('.nav .active').forEach(a => a.setAttribute('aria-current','page'));
+    document.querySelectorAll('.field').forEach((field,i)=>{
+      const label=field.querySelector('label'), control=field.querySelector('input,select,textarea');
+      if(label && control && !label.htmlFor){control.id ||= 'field-'+i; label.htmlFor=control.id;}
+    });
   </script>
   <script src="{{ url_for('static', filename='js/proctor.js') }}"></script>
   {% block scripts %}{% endblock %}

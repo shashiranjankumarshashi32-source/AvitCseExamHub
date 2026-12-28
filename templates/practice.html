@@ -114,7 +114,13 @@
   const fst = document.getElementById('f-status');
   let activeTopic = '';
 
+  const empty = document.createElement('p');
+  empty.setAttribute('role','status');
+  empty.hidden = true;
+  empty.textContent = 'No matching problems. Try another topic or clear the filters.';
+  document.getElementById('prac-rows').closest('table').after(empty);
   const apply = () => {
+    let matches = 0;
     const q = fs.value.trim().toLowerCase();
     document.querySelectorAll('#prac-rows tr').forEach((tr) => {
       const okType = !ft.value || tr.dataset.type === ft.value;
@@ -123,7 +129,9 @@
       const okTopic = !activeTopic || tr.dataset.topic === activeTopic;
       const okQ = !q || tr.dataset.search.includes(q);
       tr.style.display = (okType && okDiff && okStatus && okTopic && okQ) ? '' : 'none';
+      if (!tr.style.display) matches++;
     });
+    empty.hidden = matches > 0;
   };
   [fs, ft, fd, fst].forEach((el) => el.addEventListener('input', apply));
   document.querySelectorAll('.topic-chip').forEach((btn) => {

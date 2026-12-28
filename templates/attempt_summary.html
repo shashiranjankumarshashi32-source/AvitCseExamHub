@@ -14,7 +14,8 @@
   </div>
 
   <div class="card" style="margin-bottom:18px;">
-    {% if retest_request and retest_request.status == 'PENDING' %}
+    {% if attempt.archived %}<strong>Archived attempt #{{ attempt.attempt_number }}</strong>
+    {% elif retest_request and retest_request.status == 'PENDING' %}
       <span class="badge b-amber">⏳ Retest Pending Review</span>
       <p style="margin:6px 0 0;color:var(--muted);font-size:13px;">Reason: "{{ retest_request.reason }}"</p>
     {% elif retest_request and retest_request.status == 'REJECTED' %}
@@ -46,7 +47,11 @@
     <a class="btn btn-primary" href="{{ url_for('views.dashboard') }}">Back to Dashboard</a>
     <a class="btn btn-outline" href="{{ url_for('views.history') }}">My Results</a>
   </div>
-</main>
+{% if evidence %}
+<div class="card"><h2>Submission evidence</h2>
+{% for item in evidence %}<details><summary>{{ item.title }} • {{ item.language }} • {{ item.kind }} • {{ item.saved | fmt_dt }}</summary>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item.code }}</pre></details>{% endfor %}</div>
+{% endif %}</main>
 {% endblock %}
 {% block scripts %}
 <script>

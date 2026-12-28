@@ -232,14 +232,14 @@
     showOverlay(locked, type, details, count, max) {
       let ov = document.getElementById('py-proctor-ov');
       if (!ov) { ov = document.createElement('div'); ov.id = 'py-proctor-ov'; document.body.appendChild(ov); }
-      const rem = Math.max(0, max - count);
+      const rem = Math.max(0, max - count - 1);
       ov.innerHTML = `
         <div class="proctor-overlay">
           <div class="proctor-card ${locked ? '' : 'warn'}">
-            <h2 style="margin-top:0;">${locked ? '⛔ Exam Locked & Auto-Submitted' : `⚠ Warning ${count} of ${max}`}</h2>
+            <h2 style="margin-top:0;">${locked ? '⛔ Exam Locked & Auto-Submitted' : `⚠ Warning ${count} of ${max - 1}`}</h2>
             <p style="color:#475569;line-height:1.6;">
               <strong>${type.replace(/_/g, ' ')}</strong>: ${details}<br/>
-              ${locked ? 'Violation limit reached. Your code drafts have been auto-graded.' : `You have <strong>${rem} warning${rem === 1 ? '' : 's'} remaining</strong> before your exam is locked.`}
+              ${locked ? 'Violation limit reached. Saved drafts are queued for grading.' : `You have <strong>${rem} warning${rem === 1 ? '' : 's'} remaining</strong> before your exam is locked.`}
             </p>
             <button class="btn ${locked ? 'btn-danger' : 'btn-primary'}" id="ov-act-btn">
               ${locked ? 'View Final Summary' : 'Re-Enter Fullscreen & Continue'}

@@ -8,7 +8,7 @@
       <p>Candidate personal details are anonymized for privacy. Policy: {{ exam.max_violations - 1 }} warnings → lock on #{{ exam.max_violations }}.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <span class="badge b-green" id="live-pill">● Live (5s)</span>
+      <span class="badge b-gray" id="live-pill">Connecting…</span>
       <button class="btn btn-outline btn-sm" id="btn-pause">Pause Refresh</button>
       <button class="btn btn-warn btn-sm" id="btn-bulk-rt">🔄 Bulk Retest</button>
       <button class="btn btn-outline btn-sm" id="btn-plag">🔍 Plagiarism</button>
@@ -74,13 +74,13 @@
           <span class="badge ${a.cam_status === 'ON' ? 'b-green' : 'b-gray'}">CAM ${esc(a.cam_status)}</span>
           <span class="badge ${a.mic_status === 'ON' ? 'b-green' : 'b-gray'}">MIC ${esc(a.mic_status)}</span>
         </td>
-        <td class="mono">${a.total_score}/${a.max_score}</td>
+        <td class="mono">${['GRADING','IN_PROGRESS'].includes(a.status) ? 'Pending' : a.total_score+'/'+a.max_score}</td>
         <td class="mono">${a.violation_count}/${maxV}</td>
         <td class="mono">${a.noise_alerts || 0}</td>
         <td style="text-align:right;white-space:nowrap;">
           <button class="btn btn-outline btn-sm" onclick="showAudit(${idx})">Logs (${(a.events || []).length})</button>
           ${a.status === 'IN_PROGRESS' ? `<button class="btn btn-danger btn-sm" onclick="term('${a.id}')">Stop</button>` : ''}
-          <button class="btn btn-outline btn-sm" onclick="retest('${a.id}')">🔄 Retest</button>
+          ${['IN_PROGRESS','GRADING'].includes(a.status) ? '' : `<button class="btn btn-outline btn-sm" onclick="retest('${a.id}')">🔄 Retest</button>`}
         </td>
       </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">No candidates have started yet.</td></tr>`;
 
@@ -89,16 +89,39 @@
       <h3>Archived Retest History (${hist.length})</h3>
       <div class="table-wrap"><table>
         <thead><tr><th>#</th><th>Candidate ID</th><th>Dept</th><th>Previous Status</th><th>Score</th><th>Reason</th><th>Archived</th></tr></thead>
-        <tbody>${hist.map((h) => `<tr><td class="mono">#${h.attempt_number}</td><td class="mono">${esc(h.display_id)}</td><td>${esc(h.department)}</td><td>${esc(h.status)}</td><td class="mono">${h.total_score}/${h.max_score}</td><td>${esc(h.retest_reason)}</td><td style="font-size:12px;">${fmtT(h.archived_at)}</td></tr>`).join('')}</tbody>
+        <tbody>${hist.map((h) => `<tr><td class="mono"><a href="/attempt/${encodeURIComponent(h.old_attempt_id)}">#${h.attempt_number}</a></td><td class="mono">${esc(h.display_id)}</td><td>${esc(h.department)}</td><td>${esc(h.status)}</td><td class="mono">${h.total_score}/${h.max_score}</td><td>${esc(h.retest_reason)}</td><td style="font-size:12px;">${fmtT(h.archived_at)}</td></tr>`).join('')}</tbody>
       </table></div>` : '';
   }
 
+  let refreshing = false;
   async function refresh() {
-    if (paused) return;
+    if (paused || refreshing) return;
+    refreshing = true;
+    const pill = document.getElementById('live-pill');
     try {
-      const res = await fetch(`/api/faculty/exams/${EXAM_ID}/monitor-json`);
-      if (res.ok) renderMonitor(await res.json());
-    } catch {}
+      const res = await fetch(`/api/faculty/exams/${EXAM_ID}/monitor-json`, {signal:AbortSignal.timeout(8000)});
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (paused) return;
+      renderMonitor(data);
+      pill.textContent = 'Live · ' + new Date().toLocaleTimeString();
+      pill.className = 'badge b-green';
+    } catch {
+      if (!paused) {
+        pill.textContent = 'Stale · refresh failed';
+        pill.className = 'badge b-red';
+      }
+    } finally { refreshing = false; }
+  }
+
+  async function changeAttempt(url, options) {
+    try {
+      const response = await fetch(url, {...options, signal:AbortSignal.timeout(12000)});
+      if (!response.ok) throw Error();
+    } catch {
+      pyToast('Action unconfirmed. Refresh and check attempt status.', 'err');
+    }
+    refresh();
   }
 
   window.showAudit = (idx) => {
@@ -131,18 +154,18 @@
     e.target.textContent = paused ? 'Resume Refresh' : 'Pause Refresh';
     const lp = document.getElementById('live-pill');
     lp.textContent = paused ? '❚❚ Paused' : '● Live (5s)';
-    lp.className = 'badge ' + (paused ? 'b-gray' : 'b-green');
+    lp.className = 'badge b-gray';
+    if (!paused) { lp.textContent='Refreshing…'; refresh(); }
   });
 
   window.term = async (aid) => {
     if (!confirm('Force stop and auto-grade?')) return;
-    await fetch(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/terminate`, { method: 'POST' });
-    refresh();
+    await changeAttempt(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/terminate`, { method: 'POST' });
   };
   window.retest = async (aid) => {
-    const reason = prompt('Reason for granting retest:') || 'Granted by faculty.';
-    await fetch(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/retest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
-    refresh();
+    const reason = prompt('Reason for granting retest:');
+    if (reason === null) return;
+    await changeAttempt(`/api/faculty/exams/${EXAM_ID}/attempts/${aid}/retest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
   };
   document.getElementById('btn-bulk-rt').addEventListener('click', async () => {
     if (!confirm('Grant retest to all cancelled/flagged attempts?')) return;

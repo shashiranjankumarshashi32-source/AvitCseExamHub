@@ -61,6 +61,7 @@ def _decode_pdf_literal(s: str) -> str:
 def extract_text_from_pdf(raw_bytes: bytes) -> str:
     """Best-effort pure-Python text extractor for simple selectable-text PDFs."""
     chunks: list[str] = []
+    budget=10*1024*1024
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_bytes, re.DOTALL):
         blob = m.group(1)
         data = None
@@ -68,6 +69,9 @@ def extract_text_from_pdf(raw_bytes: bytes) -> str:
             data = zlib.decompressobj().decompress(blob, 2 * 1024 * 1024)
         except Exception:
             data = blob[: 2 * 1024 * 1024]
+        budget-=len(data)
+        if budget<0:
+            raise ValueError("PDF decompressed content too large")
         if b"BT" not in data and b"Tj" not in data and b"TJ" not in data:
             continue
         text = data.decode("latin-1", errors="ignore")

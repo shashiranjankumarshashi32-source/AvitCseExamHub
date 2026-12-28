@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<main class="container"><section class="card" role="status">
+<h1>Submission received</h1><p>Your work is locked and waiting for grading. You can safely leave this page and check My Results later.</p>
+<p>Receipt <code>{{ attempt.id }}</code> · {{ attempt.submitted_at | fmt_dt }}</p>
+<a href="/history">My Results</a></section></main>
+<script>setTimeout(()=>location.reload(),15000)</script>
+{% endblock %}

@@ -21,7 +21,8 @@
     </div>
     <p style="color:var(--muted);">{{ exam.description }}</p>
     <div class="kpi-grid" style="margin:16px 0;">
-      <div class="kpi"><span>Duration</span><strong>{{ exam.duration_minutes }} min</strong></div>
+      {% if exam.end_at %}<div class="kpi"><span>Hard stop · late starts get less time</span><strong>{{ exam.end_at | fmt_dt }}</strong></div>{% endif %}
+      <div class="kpi"><span>Maximum duration</span><strong>{{ exam.duration_minutes }} min</strong></div>
       <div class="kpi"><span>Problems</span><strong>{{ exam.problem_count }}</strong></div>
       <div class="kpi"><span>Marks</span><strong>{{ exam.total_points }}</strong></div>
       <div class="kpi"><span>Languages</span><strong class="mono" style="font-size:13px;padding-top:8px;">{{ exam.allowed_languages | map('upper') | join(' · ') }}</strong></div>
@@ -40,23 +41,23 @@
       <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">
         <li>Violations #1 and #2 (tab switch, Alt+Tab, fullscreen exit) show a warning.</li>
         <li>Violation <strong>#{{ exam.max_violations }}</strong> automatically submits your saved code and locks the exam.</li>
-        {% if exam.require_camera or exam.require_mic %}<li>Camera &amp; Microphone must remain enabled during the entire test.</li>{% endif %}
+        {% if exam.require_camera or exam.require_mic %}<li>{{ "Camera and microphone" if exam.require_camera and exam.require_mic else ("Camera" if exam.require_camera else "Microphone") }} must remain enabled during the entire test.</li>{% endif %}
       </ul>
     </div>
     {% endif %}
 
     {% if exam.require_camera or exam.require_mic %}
     <div class="grid-2" style="align-items:center;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg);margin-bottom:16px;">
-      <video id="gate-vid" autoplay playsinline muted style="width:100%;height:150px;background:#0f172a;border-radius:8px;object-fit:cover;transform:scaleX(-1);"></video>
+      <video {% if not exam.require_camera %}hidden{% endif %} id="gate-vid" autoplay playsinline muted style="width:100%;height:150px;background:#0f172a;border-radius:8px;object-fit:cover;transform:scaleX(-1);"></video>
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong>🎥 Camera &amp; Mic Verification</strong>
+          <strong>{{ "Camera and microphone" if exam.require_camera and exam.require_mic else ("Camera" if exam.require_camera else "Microphone") }} verification</strong>
           <span class="badge b-amber" id="av-badge">Required</span>
         </div>
         {% if exam.require_mic %}
         <div class="mic-track" style="height:8px;margin-bottom:10px;"><div class="mic-fill" id="gate-mic-fill"></div></div>
         {% endif %}
-        <button class="btn btn-primary btn-sm" id="btn-enable-av">Enable Camera &amp; Microphone</button>
+        <button class="btn btn-primary btn-sm" id="btn-enable-av">Enable {{ "Camera and microphone" if exam.require_camera and exam.require_mic else ("Camera" if exam.require_camera else "Microphone") }}</button>
         <div id="av-err" style="color:var(--danger);font-size:12px;margin-top:6px;"></div>
       </div>
     </div>
@@ -68,7 +69,7 @@
     </label>
     <div style="display:flex;justify-content:flex-end;gap:10px;">
       <a class="btn btn-outline" href="{{ url_for('views.dashboard') }}">Cancel</a>
-      <button class="btn btn-primary" id="btn-start" disabled>🔒 Enter Fullscreen &amp; Start Exam</button>
+      <button class="btn btn-primary" id="btn-start" disabled>{% if exam.require_fullscreen %}Enter Fullscreen &amp; {% endif %}Start Exam</button>
     </div>
   </div>
 </main>
@@ -121,10 +122,15 @@
     if ({{ 'true' if exam.require_fullscreen else 'false' }} && document.documentElement.requestFullscreen) {
       try { await document.documentElement.requestFullscreen(); } catch {}
     }
-    const res = await fetch('/api/exams/{{ exam.id }}/start', { method: 'POST' });
+    try {
+    const res = await fetch('/api/exams/{{ exam.id }}/start', { method: 'POST', signal: AbortSignal.timeout(15000) });
     const data = await res.json();
     if (!res.ok) { pyToast(data.error || 'Could not start exam', 'err'); startBtn.disabled = false; return; }
     window.location.href = `/attempt/${data.attempt_id}`;
+    } catch {
+      pyToast('Start unconfirmed. Retry to resume any existing attempt.', 'err');
+      sync();
+    }
   });
 </script>
 {% endblock %}

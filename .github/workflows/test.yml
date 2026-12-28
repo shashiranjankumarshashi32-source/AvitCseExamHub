@@ -1,0 +1,44 @@
+name: ExamHub checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-test.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python manage.py configure
+      - run: docker build -f judge/Dockerfile -t examhub-judge:v2 .
+      - run: |
+          python judge_service.py &
+          sleep 5
+          python smoke_judge.py
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-test.txt
+      - name: Run regression suite on isolated PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$PGPASSWORD"
+          export PGUSER=postgres POSTGRES_PASSWORD="$PGPASSWORD"
+          docker run -d --name examhub-db --rm -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=examhub_test postgres:16
+          trap 'docker stop examhub-db' EXIT
+          for attempt in {1..40}; do
+            if docker exec examhub-db pg_isready -h 127.0.0.1 -U postgres -d examhub_test; then break; fi
+            sleep 1
+          done
+          export TEST_DATABASE_URL=postgresql://127.0.0.1:55432/examhub_test
+          python -m unittest discover -s tests -v
+      - run: docker build -t examhub-web:v3 .

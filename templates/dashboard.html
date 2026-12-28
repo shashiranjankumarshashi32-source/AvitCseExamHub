@@ -44,6 +44,7 @@
         <span>🏆 <strong>{{ e.total_points }}</strong> pts</span>
         <span class="mono">{{ e.allowed_languages | map('upper') | join(' · ') }}</span>
         {% if e.target_dept and e.target_dept != 'ALL' %}<span>🎓 {{ e.target_dept }}{% if e.target_semester and e.target_semester != 'ALL' %} Sem {{ e.target_semester }}{% endif %}</span>{% endif %}
+        {% if e.end_at %}<span>Hard stop {{ e.end_at | fmt_dt }} · late starts get less time</span>{% endif %}
         {% if e.start_at %}<span>📅 {{ e.start_at | fmt_dt }}</span>{% endif %}
       </div>
       <div class="exam-foot">
@@ -51,7 +52,7 @@
           {% if e.retest_request and e.retest_request.status == 'APPROVED' and not e.attempt %}
             <span class="badge b-green">✓ Retest Approved</span>
           {% elif e.require_camera or e.require_mic %}
-            🎥 Cam &amp; Mic Required
+            {{ "Camera and microphone" if e.require_camera and e.require_mic else ("Camera" if e.require_camera else "Microphone") }} required
           {% else %}
             Standard Mode
           {% endif %}
@@ -60,7 +61,7 @@
           {% if e.attempt.status == 'IN_PROGRESS' %}
             <a class="btn btn-primary btn-sm" href="{{ url_for('views.attempt_view', attempt_id=e.attempt.id) }}">Resume →</a>
           {% else %}
-            <a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=e.attempt.id) }}">Result ({{ e.attempt.total_score }}/{{ e.attempt.max_score }})</a>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('views.attempt_view', attempt_id=e.attempt.id) }}">{% if e.attempt.status == "GRADING" %}Grading pending · Receipt{% else %}Result ({{ e.attempt.total_score }}/{{ e.attempt.max_score }}){% endif %}</a>
           {% endif %}
         {% elif e.schedule_state == 'UPCOMING' %}
           <button class="btn btn-outline btn-sm" disabled>Not Started</button>
