@@ -256,6 +256,37 @@ def close_db(e=None) -> None:
         db.close()
 
 
+def _add_column_if_missing(db, table: str, column: str, definition: str) -> None:
+    if _using_pg():
+        db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
+    else:
+        cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column not in cols:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def _migrate_v2_to_v3(db) -> None:
+    """Safely add v3 columns to existing v2 databases before creating v3 indexes."""
+    migrations = [
+        ("users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
+        ("users", "year", "TEXT DEFAULT '2'"),
+        ("users", "section", "TEXT DEFAULT 'A'"),
+        ("attempts", "archived", "INTEGER NOT NULL DEFAULT 0"),
+        ("attempts", "attempt_number", "INTEGER NOT NULL DEFAULT 1"),
+        ("attempts", "noise_alerts", "INTEGER NOT NULL DEFAULT 0"),
+        ("attempts", "last_heartbeat_at", "TEXT"),
+        ("retest_requests", "max_score", "REAL NOT NULL DEFAULT 0"),
+        ("attempt_history", "attempt_number", "INTEGER NOT NULL DEFAULT 1"),
+        ("password_resets", "attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ]
+    for table, col, defn in migrations:
+        try:
+            _add_column_if_missing(db, table, col, defn)
+        except Exception:
+            pass
+    db.commit()
+
+
 def init_db() -> None:
     db = get_db()
     db.executescript("""
@@ -486,6 +517,11 @@ def init_db() -> None:
             attempt_id TEXT PRIMARY KEY REFERENCES grading_jobs(attempt_id) ON DELETE CASCADE,
             token TEXT NOT NULL, lease_until TEXT NOT NULL
         );
+        """)
+
+    _migrate_v2_to_v3(db)
+
+    db.executescript("""
         CREATE INDEX IF NOT EXISTS jobs_due ON grading_jobs(created_at,attempt_id);
         CREATE INDEX IF NOT EXISTS attempts_due ON attempts(status,expires_at);
         CREATE UNIQUE INDEX IF NOT EXISTS one_current ON attempts(exam_id,user_id) WHERE archived=0;
